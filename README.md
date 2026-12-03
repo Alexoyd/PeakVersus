@@ -87,7 +87,7 @@ Avec [Gale](https://github.com/Kesomannen/gale) ou r2modman : installe **BepInEx
 | B | Boutique et vote (près d'un feu) |
 | F7 | Scores et chronique |
 | F6 | Options de partie |
-| F8 | Menu de test (donne des objets, mode solo) |
+| F8 | Menu de test, réservé à l'hôte (donne des objets, mode solo) |
 
 Les touches se changent dans `BepInEx/config/com.github.Alexoyd.PeakVersus.cfg`.
 

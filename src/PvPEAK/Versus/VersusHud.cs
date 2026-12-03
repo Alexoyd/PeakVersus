@@ -77,7 +77,7 @@ public class VersusHud : MonoBehaviour
         toasts.RemoveAll(t => Time.time > t.until);
         Character me = Character.localCharacter;
         if (shopOpen && (me == null || !VersusLocal.NearCampfire(me.Center))) { shopOpen = false; }
-        if (infiniteStamina && me != null && !me.data.dead) { me.AddStamina(1f); }
+        if (infiniteStamina && PhotonNetwork.IsMasterClient && me != null && !me.data.dead) { me.AddStamina(1f); }
         if (VersusGame.State.finished) { chronicleOpen = true; }
     }
 
@@ -331,6 +331,13 @@ public class VersusHud : MonoBehaviour
         if (!PhotonNetwork.InRoom)
         {
             GUILayout.Label("Lance d'abord une partie (bouton « Host PEAK Versus »).", labelStyle);
+            if (GUILayout.Button("Fermer")) { godOpen = false; }
+            GUI.DragWindow();
+            return;
+        }
+        if (!PhotonNetwork.IsMasterClient)
+        {
+            GUILayout.Label("Le menu de test est réservé à l'hôte de la partie.", labelStyle);
             if (GUILayout.Button("Fermer")) { godOpen = false; }
             GUI.DragWindow();
             return;

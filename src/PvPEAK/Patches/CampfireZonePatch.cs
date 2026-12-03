@@ -62,7 +62,8 @@ public class CampfireZonePatch
         {
             if (character.data.dead || character.data.fullyPassedOut)
             {
-                character.photonView.RPC("RPCA_ReviveAtPosition", RpcTarget.All, __instance.transform.position + __instance.transform.up * 8f, true);
+                // The game's RPC takes (position, applyStatus, statueSegment): -1 = no statue, no biome marked as skipped.
+                character.photonView.RPC("RPCA_ReviveAtPosition", RpcTarget.All, __instance.transform.position + __instance.transform.up * 8f, true, -1);
             }
         }
     }

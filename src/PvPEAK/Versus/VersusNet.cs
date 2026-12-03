@@ -49,6 +49,7 @@ public class VersusNet : MonoBehaviourPun
     public void RPC_SyncState(string json)
     {
         VersusGame.State = JsonConvert.DeserializeObject<VersusState>(json) ?? new VersusState();
+        VersusGame.Synced = true;
     }
 
     [PunRPC]
@@ -123,13 +124,27 @@ public class VersusNet : MonoBehaviourPun
     [PunRPC] public void RPC_ClearSabotage(int ropeView) => VersusGame.MasterClearSabotage(ropeView);
     [PunRPC] public void RPC_MarkPiton(int pitonView, string team) => VersusGame.MasterMarkPiton(pitonView, team);
     [PunRPC] public void RPC_ClearPiton(int pitonView) => VersusGame.MasterClearPiton(pitonView);
-    [PunRPC] public void RPC_GodGive(string user, int kind) => VersusGame.MasterGiveVersusItem(user, (VersusItemKind)kind, refund: 0);
-    [PunRPC] public void RPC_GodGiveVanilla(string user, int itemID) => VersusGame.MasterGiveVanilla(user, (ushort)itemID);
-    [PunRPC] public void RPC_GodPoints(string user, int amount) => VersusGame.MasterGodPoints(user, amount);
-    [PunRPC] public void RPC_GodSoloTest(bool on) => VersusGame.MasterSoloTest(on);
-    [PunRPC] public void RPC_GodModifier(int modifier) => VersusGame.MasterSetModifier((BiomeModifier)modifier);
+    // Test menu and host options: only the host's own requests are accepted.
+    [PunRPC] public void RPC_GodGive(string user, int kind, PhotonMessageInfo info) { if (FromHost(info)) { VersusGame.MasterGiveVersusItem(user, (VersusItemKind)kind, refund: 0); } }
+    [PunRPC] public void RPC_GodGiveVanilla(string user, int itemID, PhotonMessageInfo info) { if (FromHost(info)) { VersusGame.MasterGiveVanilla(user, (ushort)itemID); } }
+    [PunRPC] public void RPC_GodPoints(string user, int amount, PhotonMessageInfo info) { if (FromHost(info)) { VersusGame.MasterGodPoints(user, amount); } }
+    [PunRPC] public void RPC_GodSoloTest(bool on, PhotonMessageInfo info) { if (FromHost(info)) { VersusGame.MasterSoloTest(on); } }
+    [PunRPC] public void RPC_GodModifier(int modifier, PhotonMessageInfo info) { if (FromHost(info)) { VersusGame.MasterSetModifier((BiomeModifier)modifier); } }
+    [PunRPC] public void RPC_RequestSync() => VersusGame.Broadcast();
     [PunRPC] public void RPC_Vote(string user, bool yes) => VersusGame.MasterVote(user, yes);
     [PunRPC] public void RPC_DepositRelics(string user, int count) => VersusGame.MasterDepositRelics(user, count);
     [PunRPC] public void RPC_SpawnFirstRelics(Vector3 spawn) { if (VersusGame.IsMaster) { VersusGame.SpawnRelicsForFirstBiome(spawn); } }
-    [PunRPC] public void RPC_SetOptions(string json) => VersusGame.MasterSetOptions(JsonConvert.DeserializeObject<VersusOptions>(json) ?? new VersusOptions());
+    [PunRPC] public void RPC_SetOptions(string json, PhotonMessageInfo info) { if (FromHost(info)) { VersusGame.MasterSetOptions(JsonConvert.DeserializeObject<VersusOptions>(json) ?? new VersusOptions()); } }
+
+    static bool FromHost(PhotonMessageInfo info) => info.Sender != null && info.Sender.IsMasterClient;
+
+    // Only the host may send WarpPlayerRPC (PEAK 3.1+). A player may only ask to warp their own character.
+    [PunRPC]
+    public void RPC_RequestWarp(int characterViewID, Vector3 position, PhotonMessageInfo info)
+    {
+        if (!VersusGame.IsMaster) { return; }
+        PhotonView characterView = PhotonView.Find(characterViewID);
+        if (characterView == null || info.Sender == null || characterView.OwnerActorNr != info.Sender.ActorNumber || characterView.GetComponent<Character>() == null) { return; }
+        characterView.RPC("WarpPlayerRPC", RpcTarget.All, position, true);
+    }
 }

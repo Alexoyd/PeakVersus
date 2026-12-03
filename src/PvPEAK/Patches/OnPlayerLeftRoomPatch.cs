@@ -19,6 +19,7 @@ public class OnPlayerLeftRoomPatch : MonoBehaviour
         if (Plugin.IsAfterAwake)
         {
             Team team = Plugin.teamTracker.GetPlayerTeam(otherPlayer);
+            if (team == null) { return; }
             team.RemovePlayer(otherPlayer);
             if (team.players.Count == 0)
             {

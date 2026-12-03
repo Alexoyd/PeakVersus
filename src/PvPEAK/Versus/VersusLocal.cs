@@ -65,6 +65,7 @@ public class VersusLocal : MonoBehaviour
     float nextArrivalCheck;
     float nextEffectTick;
     float nextMasterTick;
+    float nextSyncRequest;
     readonly HashSet<int> reportedArrivals = new();
     readonly Dictionary<Character, float> helpTimers = new();
     readonly Dictionary<string, float> helpReportedAt = new();
@@ -194,6 +195,14 @@ public class VersusLocal : MonoBehaviour
         {
             nextMasterTick = Time.time + 1f;
             VersusGame.MasterTick();
+        }
+
+        // The host only sends its state when something changes: players who joined after the host set
+        // the options would keep the defaults, so keep asking until the state has arrived.
+        if (!VersusGame.IsMaster && !VersusGame.Synced && Time.time > nextSyncRequest)
+        {
+            nextSyncRequest = Time.time + 3f;
+            VersusNet.ToMaster(nameof(VersusNet.RPC_RequestSync));
         }
 
         UpdateRunSetup(me);
@@ -669,6 +678,8 @@ public class VersusLocal : MonoBehaviour
     void UpdateRunSetup(Character me)
     {
         if (runSetupDone || !Plugin.IsAfterAwake || InAirport) { return; }
+        // Separate spawns and the start truce depend on the host's options: wait for them.
+        if (!VersusGame.IsMaster && !VersusGame.Synced) { return; }
         if (!me.data.isGrounded)
         {
             groundedSince = -1f;
@@ -701,7 +712,8 @@ public class VersusLocal : MonoBehaviour
             Vector3 probe = me.Center + Vector3.right * offset + Vector3.up * 100f;
             RaycastHit hit = HelperFunctions.GetGroundPosRaycast(probe, HelperFunctions.LayerType.TerrainMap);
             if (hit.transform == null || Mathf.Abs(hit.point.y - me.Center.y) > 25f) { continue; }
-            me.photonView.RPC("WarpPlayerRPC", RpcTarget.All, hit.point + Vector3.up, true);
+            // Since PEAK 3.1, WarpPlayerRPC is refused unless the host sends it: ask the host to warp us.
+            VersusNet.ToMaster(nameof(VersusNet.RPC_RequestWarp), me.photonView.ViewID, hit.point + Vector3.up);
             VersusHud.Toast("Spawn séparé : ton équipe part d'un autre point de la plage", 5f);
             return;
         }

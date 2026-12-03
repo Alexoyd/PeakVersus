@@ -30,6 +30,8 @@ public static partial class VersusGame
     public const int CatchUpGap = 8;
 
     public static VersusState State = new();
+    // Non-host clients: true once the host's state (options included) has arrived since the last airport.
+    public static bool Synced;
 
     // Master-only bookkeeping that does not need to be synced.
     static readonly Dictionary<string, float> lastHelp = new();
@@ -87,6 +89,7 @@ public static partial class VersusGame
             if (previous.wallets.Count > 0) { State.chronicle.Add("Scores repris de la partie précédente"); }
         }
         lastHelp.Clear();
+        Synced = false;
     }
 
     // ---------- helpers ----------
