@@ -25,18 +25,21 @@ internal static class Program
         Console.WriteLine();
         try
         {
-            string? game = FindGame();
+            string? game = FindGame(out GameStatus status);
             if (game == null)
             {
-                Console.WriteLine("PEAK introuvable automatiquement.");
-                Console.Write("Colle le chemin du dossier de PEAK (celui qui contient PEAK.exe) : ");
-                game = Console.ReadLine()?.Trim().Trim('"');
-                if (string.IsNullOrEmpty(game) || !File.Exists(Path.Combine(game, "PEAK.exe")))
+                game = AskForGameFolder(status);
+                if (game == null)
+                {
+                    // Nothing to install into: the player read the message and pressed Enter to leave.
+                    return 1;
+                }
+                if (!File.Exists(Path.Combine(game, "PEAK.exe")))
                 {
                     return Fail("PEAK.exe introuvable dans ce dossier.");
                 }
             }
-            Console.WriteLine($"PEAK trouvé : {game}");
+            Console.WriteLine($"PEAK est installé : {game}");
             Console.WriteLine();
             Console.WriteLine("  1. Installer ou mettre à jour PEAK Versus");
             Console.WriteLine("  2. Jouer sans mods (désactiver)");
@@ -134,29 +137,96 @@ internal static class Program
         Console.WriteLine("PEAK Versus désinstallé. BepInEx reste en place (option 2 pour jouer sans mods).");
     }
 
-    static string? FindGame()
+    const string PeakAppId = "3527290";
+    const string DefaultSteam = @"C:\Program Files (x86)\Steam";
+
+    enum GameStatus { Found, SteamListsIt, NotInstalled, NoSteam }
+
+    // Looks for PEAK in every Steam library. When it isn't there, tells apart "not installed" from
+    // "Steam says it's installed but the folder is elsewhere", using Steam's own records of the game.
+    static string? FindGame(out GameStatus status)
     {
-        List<string> libraries = new();
-        string? steam = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
-        if (steam != null)
+        List<string> steamRoots = new();
+        string?[] candidates =
         {
-            libraries.Add(steam.Replace('/', '\\'));
-            string vdf = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
-            if (File.Exists(vdf))
+            Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string,
+            Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath", null) as string,
+            DefaultSteam,
+        };
+        foreach (string? root in candidates)
+        {
+            if (root != null && File.Exists(Path.Combine(root, "steam.exe"))) { steamRoots.Add(root.Replace('/', '\\')); }
+        }
+
+        List<string> libraries = new(steamRoots) { DefaultSteam };
+        foreach (string root in steamRoots)
+        {
+            string vdf = Path.Combine(root, "steamapps", "libraryfolders.vdf");
+            if (!File.Exists(vdf)) { continue; }
+            foreach (Match match in Regex.Matches(File.ReadAllText(vdf), "\"path\"\\s+\"([^\"]+)\""))
             {
-                foreach (Match match in Regex.Matches(File.ReadAllText(vdf), "\"path\"\\s+\"([^\"]+)\""))
-                {
-                    libraries.Add(match.Groups[1].Value.Replace("\\\\", "\\"));
-                }
+                libraries.Add(match.Groups[1].Value.Replace("\\\\", "\\"));
             }
         }
-        libraries.Add(@"C:\Program Files (x86)\Steam");
+
+        bool listedBySteam = Registry.GetValue($@"HKEY_CURRENT_USER\Software\Valve\Steam\Apps\{PeakAppId}", "Installed", 0) is int installed && installed == 1;
         foreach (string library in libraries.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            string game = Path.Combine(library, "steamapps", "common", "PEAK");
-            if (File.Exists(Path.Combine(game, "PEAK.exe"))) { return game; }
+            string steamapps = Path.Combine(library, "steamapps");
+            string folder = "PEAK";
+            string manifest = Path.Combine(steamapps, $"appmanifest_{PeakAppId}.acf");
+            if (File.Exists(manifest))
+            {
+                listedBySteam = true;
+                Match installDir = Regex.Match(File.ReadAllText(manifest), "\"installdir\"\\s+\"([^\"]+)\"");
+                if (installDir.Success) { folder = installDir.Groups[1].Value; }
+            }
+            string game = Path.Combine(steamapps, "common", folder);
+            if (File.Exists(Path.Combine(game, "PEAK.exe")))
+            {
+                status = GameStatus.Found;
+                return game;
+            }
         }
+        status = listedBySteam ? GameStatus.SteamListsIt : steamRoots.Count == 0 ? GameStatus.NoSteam : GameStatus.NotInstalled;
         return null;
+    }
+
+    static readonly string[] NotInstalledJokes =
+    {
+        "Tu comptais grimper quoi, ton armoire ?",
+        "Même Bing Bong est parti sans toi.",
+        "Sans montagne, le Versus se résume à vous pousser dans le salon.",
+        "Tes coéquipiers t'attendent au feu de camp. Ça risque d'être long.",
+        "Impossible de couper la corde d'une montagne qui n'existe pas.",
+    };
+
+    // Returns the folder the player typed, or null if they just pressed Enter.
+    static string? AskForGameFolder(GameStatus status)
+    {
+        if (status == GameStatus.SteamListsIt)
+        {
+            Console.WriteLine("Steam dit que PEAK est installé, mais je ne trouve pas son dossier.");
+        }
+        else
+        {
+            if (status == GameStatus.NoSteam)
+            {
+                Console.WriteLine("PEAK n'est pas installé sur ce PC. Steam non plus, d'ailleurs.");
+                Console.WriteLine("On reprend depuis le camp de base : installe Steam, puis PEAK, puis relance-moi.");
+            }
+            else
+            {
+                Console.WriteLine("PEAK n'est pas installé sur ce PC.");
+                Console.WriteLine(NotInstalledJokes[new Random().Next(NotInstalledJokes.Length)]);
+                Console.WriteLine("Installe PEAK depuis Steam, puis relance-moi.");
+            }
+            Console.WriteLine();
+            Console.WriteLine("PEAK est quand même installé ailleurs ? Colle le chemin de son dossier. Sinon, appuie sur Entrée pour fermer.");
+        }
+        Console.Write("Dossier de PEAK (celui qui contient PEAK.exe) : ");
+        string? folder = Console.ReadLine()?.Trim().Trim('"');
+        return string.IsNullOrEmpty(folder) ? null : folder;
     }
 
     static int Done()

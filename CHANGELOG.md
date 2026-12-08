@@ -1,5 +1,10 @@
 # Changelog
 
+PEAK Versus 0.1.3
+========
+	- Installeur : vérifie si PEAK est installé, et le dit avec humour quand il ne l'est pas (ou quand Steam lui-même manque). Si Steam connaît PEAK mais que son dossier est introuvable, il demande le chemin comme avant
+	- Touches : les boutons latéraux de la souris s'appellent « Bouton latéral arrière » et « Bouton latéral avant » dans le menu
+
 PEAK Versus 0.1.2
 ========
 	- Touches réglables en jeu : options (F6), section « Mes touches ». Clic molette et boutons latéraux de la souris acceptés, échange automatique si la touche sert déjà à une autre action Versus, alerte si elle sert aussi dans PEAK

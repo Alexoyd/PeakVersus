@@ -64,8 +64,8 @@ public static class VersusControls
         switch (name)
         {
             case MouseMiddle: return "Clic molette";
-            case MouseBack: return "Souris arrière";
-            case MouseForward: return "Souris avant";
+            case MouseBack: return "Bouton latéral arrière";
+            case MouseForward: return "Bouton latéral avant";
         }
         string label = Control(name)?.displayName ?? "";
         return label == "" ? name : label.ToUpperInvariant();
