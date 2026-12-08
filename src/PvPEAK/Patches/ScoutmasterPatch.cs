@@ -83,7 +83,9 @@ namespace PvPEAK.Patches
                 if (Plugin.player_mapping.TryGetValue(uuid, out Player player) && player.character != null)
                 {
                     Character character = player.character;
-                    if (!character.isBot && !character.data.dead && !character.data.fullyPassedOut && !(character == ignoredCharacter) && (character == null || character.Center.y > result.Center.y))
+                    // The game's own GetHighestCharacter compares with the best so far: `result == null`, not `character == null`,
+                    // which threw on the first candidate and kept the Scoutmaster from ever picking a target.
+                    if (!character.isBot && !character.data.dead && !character.data.fullyPassedOut && !(character == ignoredCharacter) && (result == null || character.Center.y > result.Center.y))
                     {
                         result = character;
                     }
@@ -98,8 +100,10 @@ namespace PvPEAK.Patches
         {
             if (!Plugin.ItsPvPEAK) { return true; }
             __result = null;
+            if (currentTarget == null) { return false; }
 
             Team team = Plugin.teamTracker.GetPlayerTeam(currentTarget);
+            if (team == null) { return false; }
 
             float num = float.MaxValue;
             foreach (string uuid in team.players)
@@ -126,19 +130,29 @@ namespace PvPEAK.Patches
         static bool ScoutmasterVerifyTargetPrefix(Scoutmaster __instance)
         {
             if (!Plugin.ItsPvPEAK) { return true; }
-            if (__instance.ViableTargets() < 2)
+            if (__instance.ViableTargets() < 2 || __instance.preventSpawning || __instance.currentTarget == null)
             {
                 __instance.SetCurrentTarget(null);
                 return false;
             }
 
             Team team = Plugin.teamTracker.GetPlayerTeam(__instance.currentTarget);
+            if (team == null)
+            {
+                __instance.SetCurrentTarget(null);
+                return false;
+            }
 
             Character closestOther = __instance.GetClosestOther(__instance.currentTarget);
             Character highestCharacter = GetHighestCharacterOnTeam(team, null);
             Character highestCharacter2 = GetHighestCharacterOnTeam(team, highestCharacter);
 
-            if (highestCharacter.Center.y > __instance.maxAggroHeight)
+            // The target's teammate is dead or gone: a team of one is never chased (see ViableTargets).
+            if (closestOther == null || highestCharacter == null || highestCharacter2 == null)
+            {
+                __instance.SetCurrentTarget(null);
+            }
+            else if (highestCharacter.Center.y > __instance.maxAggroHeight)
             {
                 __instance.SetCurrentTarget(null);
             }

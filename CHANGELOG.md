@@ -1,5 +1,9 @@
 # Changelog
 
+PEAK Versus 0.1.4
+========
+	- Scoutmaster réparé (bug hérité de PvPEAK) : il plantait à chaque recherche de cible et ne chassait jamais personne. Comme dans PEAK, il s'en prend maintenant à un joueur parti très loin devant son coéquipier, et laisse tranquille une équipe dont il ne reste qu'un joueur debout
+
 PEAK Versus 0.1.3
 ========
 	- Installeur : vérifie si PEAK est installé, et le dit avec humour quand il ne l'est pas (ou quand Steam lui-même manque). Si Steam connaît PEAK mais que son dossier est introuvable, il demande le chemin comme avant
