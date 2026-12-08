@@ -61,7 +61,12 @@ public class VersusHud : MonoBehaviour
     {
         if (instance == null) { return; }
         instance.optionsOpen = !instance.optionsOpen;
+        if (instance.optionsOpen) { VersusControls.ForgetClashes(); }
     }
+
+    public static bool IsOptionsOpen => instance != null && instance.optionsOpen;
+
+    static string KeyLabel(BepInEx.Configuration.ConfigEntry<string> entry) => VersusControls.Display(entry.Value);
 
     public static void ToggleChronicle()
     {
@@ -98,7 +103,7 @@ public class VersusHud : MonoBehaviour
         EnsureStyles();
         DrawToasts();
         if (godOpen) { godRect = GUILayout.Window(98401, godRect, DrawGod, "PEAK Versus — menu de test"); }
-        if (optionsOpen) { optionsRect = GUILayout.Window(98404, optionsRect, DrawOptions, "PEAK Versus — options de partie"); }
+        if (optionsOpen) { optionsRect = GUILayout.Window(98404, optionsRect, DrawOptions, "PEAK Versus — options et touches"); }
         if (VersusGame.Active && (VersusLocal.InAirport || (VersusLocal.SecondsSinceRunStart >= 0f && VersusLocal.SecondsSinceRunStart < 40f)))
         {
             DrawTeamRoster();
@@ -141,11 +146,15 @@ public class VersusHud : MonoBehaviour
         if (state.hazardMode != HazardMode.Vanilla) { lines.Add(state.hazardMode == HazardMode.Rising ? "<color=#ff7744>Danger : il monte (accéléré)</color>" : "<color=#88ccff>Danger : figé</color>"); }
         if (state.voteCampfire >= 0)
         {
-            string myVote = state.votes.TryGetValue(user, out bool yes) ? (yes ? "tu as voté OUI" : "tu as voté NON") : $"vote à la boutique [{Plugin.ConfigurationHandler.ShopKey}]";
+            string myVote = state.votes.TryGetValue(user, out bool yes) ? (yes ? "tu as voté OUI" : "tu as voté NON") : $"vote à la boutique [{KeyLabel(Plugin.ConfigurationHandler.ConfigShopKey)}]";
             lines.Add($"<color=#ffee55>VOTE en cours ({System.Math.Max(0, state.voteDeadline - VersusGame.Now):0} s) : {myVote}</color>");
         }
         float truce = VersusLocal.StartTruceLeft;
         if (truce > 0f) { lines.Add($"<color=#88ff88>Trêve de départ : {truce:0} s</color>"); }
+        if (VersusLocal.WaitingAtFire)
+        {
+            lines.Add($"<color=#88ff88>Feu éteint : il s'allume quand tous les joueurs vivants sont là.{(VersusLocal.LocalFireFrozen ? "" : " Pas de faim en attendant.")}</color>");
+        }
         if (state.finalCampfire >= 0 && !state.finished)
         {
             lines.Add($"<color=#ff5555><b>FIN DANS {System.Math.Max(0, state.finalCountdownEnd - VersusGame.Now):0} s</b> : reste près du dernier feu !</color>");
@@ -169,7 +178,8 @@ public class VersusHud : MonoBehaviour
             lines.Add($"{(VersusLocal.Instance.scissorsSabotage ? "Sabotage" : "Coupe")} : {VersusLocal.Instance.scissorsProgress:0.0} / {(VersusLocal.Instance.scissorsSabotage ? 3 : 2)} s");
         }
         if (VersusLocal.Instance != null && VersusLocal.Instance.incenseProgress > 0f) { lines.Add($"Incantation : {VersusLocal.Instance.incenseProgress:0.0} / 10 s"); }
-        lines.Add($"<size=12>[{Plugin.ConfigurationHandler.PushKey}] pousser  [{Plugin.ConfigurationHandler.AnkleKey}] cheville  [{Plugin.ConfigurationHandler.ShopKey}] boutique  [{Plugin.ConfigurationHandler.ChronicleKey}] scores  [{Plugin.ConfigurationHandler.OptionsKey}] options</size>");
+        ConfigurationHandler config = Plugin.ConfigurationHandler;
+        lines.Add($"<size=12>[{KeyLabel(config.ConfigPushKey)}] pousser  [{KeyLabel(config.ConfigAnkleKey)}] cheville  [{KeyLabel(config.ConfigShopKey)}] boutique  [{KeyLabel(config.ConfigChronicleKey)}] scores  [{KeyLabel(config.ConfigOptionsKey)}] options et touches</size>");
         string text = string.Join("\n", lines);
         float height = boxStyle!.CalcHeight(new GUIContent(text), 420f) + 8f;
         GUI.Box(new Rect(12f, 12f, 420f, height), text, boxStyle);
@@ -284,7 +294,8 @@ public class VersusHud : MonoBehaviour
     {
         VersusOptions options = VersusGame.State.options;
         bool host = PhotonNetwork.IsMasterClient;
-        GUILayout.Label(host ? "Tu es l'hôte : ces réglages s'appliquent à la prochaine partie." : "Seul l'hôte peut modifier ces réglages.", labelStyle);
+        GUILayout.Label("<b>Partie</b>", labelStyle);
+        GUILayout.Label(host ? "Tu es l'hôte : ces réglages s'appliquent à la prochaine partie." : "Seul l'hôte peut modifier les réglages de partie.", labelStyle);
         GUI.enabled = host;
         bool separated = GUILayout.Toggle(options.spawnSeparated, "Spawns séparés (sinon : même zone avec trêve de départ)");
         GUILayout.Label($"Trêve de départ (même zone) : {options.startTruceSeconds} s", labelStyle);
@@ -309,8 +320,33 @@ public class VersusHud : MonoBehaviour
         GUILayout.Space(6);
         bool teamVoice = GUILayout.Toggle(Plugin.ConfigurationHandler.TeamVoiceInGame, "Entendre mon coéquipier en jeu (décoche si vous êtes sur Discord)");
         if (teamVoice != Plugin.ConfigurationHandler.TeamVoiceInGame) { Plugin.ConfigurationHandler.ConfigTeamVoiceInGame.Value = teamVoice; }
+        DrawKeyBindings();
         if (GUILayout.Button("Fermer")) { optionsOpen = false; }
         GUI.DragWindow();
+    }
+
+    // Each player's own keys, saved on their machine only.
+    void DrawKeyBindings()
+    {
+        GUILayout.Space(8);
+        GUILayout.Label("<b>Mes touches</b> (chacun règle les siennes)", labelStyle);
+        foreach ((string label, BepInEx.Configuration.ConfigEntry<string> entry) in VersusControls.All)
+        {
+            bool capturing = VersusControls.Capturing == entry;
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(label, labelStyle, GUILayout.Width(180));
+            if (GUILayout.Button(capturing ? "> Appuie sur une touche… <" : KeyLabel(entry), GUILayout.Width(200)))
+            {
+                VersusControls.ToggleCapture(entry);
+            }
+            GUILayout.EndHorizontal();
+            string clash = capturing ? "" : VersusControls.ClashText(entry.Value);
+            if (clash != "") { GUILayout.Label($"<size=12><color=#ffaa55>   aussi dans PEAK : {clash}</color></size>", labelStyle); }
+        }
+        GUILayout.Label(VersusControls.Capturing != null
+            ? "<size=12>Échap ou nouveau clic : annuler. Clic molette et boutons latéraux de la souris acceptés.</size>"
+            : "<size=12>Clique sur une touche pour la changer. Si elle est déjà prise par une autre action Versus, les deux s'échangent.</size>", labelStyle);
+        if (GUILayout.Button("Touches par défaut")) { VersusControls.ResetDefaults(); }
     }
 
     void GiveVanillaButton(string label, System.Func<Item, bool> match)

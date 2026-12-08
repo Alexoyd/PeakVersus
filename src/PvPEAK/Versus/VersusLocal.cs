@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Photon.Pun;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using Zorro.Core;
 
 namespace PvPEAK.Versus;
@@ -105,13 +104,10 @@ public class VersusLocal : MonoBehaviour
         Instance.incenseProgress = 0f;
     }
 
-    static bool KeyPressed(string keyName)
-    {
-        Keyboard keyboard = Keyboard.current;
-        if (keyboard == null) { return false; }
-        if (!System.Enum.TryParse(keyName, true, out Key key) || key == Key.None) { return false; }
-        return keyboard[key].wasPressedThisFrame;
-    }
+    // False while the options window is waiting for a new key, so that key doesn't also act.
+    static bool keysLive;
+
+    static bool KeyPressed(string keyName) => keysLive && VersusControls.Pressed(keyName);
 
     public static bool InTruce(Vector3 position) => StartTruceLeft > 0f || NearCampfire(position);
 
@@ -174,6 +170,7 @@ public class VersusLocal : MonoBehaviour
 
     void Update()
     {
+        keysLive = !VersusControls.UpdateCapture();
         // God and chronicle keys work as soon as a run exists, even outside Versus for solo testing.
         if (KeyPressed(Plugin.ConfigurationHandler.GodMenuKey)) { VersusHud.ToggleGod(); }
         if (KeyPressed(Plugin.ConfigurationHandler.ChronicleKey)) { VersusHud.ToggleChronicle(); }
@@ -210,17 +207,19 @@ public class VersusLocal : MonoBehaviour
 
         if (KeyPressed(Plugin.ConfigurationHandler.ShopKey)) { VersusHud.ToggleShop(); }
 
-        if (me.data.dead) { incenseProgress = 0f; return; }
+        if (me.data.dead) { incenseProgress = 0f; WaitingAtFire = false; return; }
 
         if (KeyPressed(Plugin.ConfigurationHandler.PushKey)) { TryPush(me); }
         if (KeyPressed(Plugin.ConfigurationHandler.AnkleKey)) { TryAnkleGrab(me); }
 
         if (voluntaryGrabOnly && Time.time > noGrabUntil && (me.data.isGrounded || me.data.isClimbing)) { voluntaryGrabOnly = false; }
         UpdateAnkleReaction(me);
+        UpdateTempSlot(me);
         UpdateHeldItem(me);
         UpdateSabotagedRope(me);
         UpdateDefectivePiton(me);
         UpdateArrivals(me);
+        UpdateFireWait(me);
         UpdateRelicDeposit(me);
         UpdateEffects(me);
         UpdateMissions(me);
@@ -365,6 +364,33 @@ public class VersusLocal : MonoBehaviour
         me.Fall(2f);
         me.AddForce(ankleDirection * Plugin.ConfigurationHandler.AnkleForce + Vector3.down * 150f);
         VersusNet.ToMaster(nameof(VersusNet.RPC_ReportAttack), ankleAttacker, VersusGame.LocalUser, 1);
+    }
+
+    // ---------- items stuck in the temporary hand slot ----------
+
+    // With all slots full, the game puts a picked-up item in a temporary slot (250) and equips it: it's held in
+    // hand, and dropped when the player switches slots. Players can't select that slot themselves, and items the
+    // host adds directly (shop, recovered trap) skip the equip step, so they were stuck: not even droppable.
+    // Equip them the way the game does.
+    float tempSlotStuckSince = -1f;
+
+    void UpdateTempSlot(Character me)
+    {
+        Optionable<byte> selected = me.refs.items.currentSelectedSlot;
+        bool stuck = me.player != null && !me.player.tempFullSlot.IsEmpty()
+            && !(selected.IsSome && selected.Value == TemporaryItemSlot.SLOT_INDEX)
+            && !me.data.isClimbingAnything && me.data.fullyConscious;
+        if (!stuck)
+        {
+            tempSlotStuckSince = -1f;
+            return;
+        }
+        // Leave the game's own pickup flow time to equip it first.
+        if (tempSlotStuckSince < 0f) { tempSlotStuckSince = Time.time; }
+        if (Time.time - tempSlotStuckSince < 1.5f) { return; }
+        tempSlotStuckSince = -1f;
+        me.refs.items.EquipSlot(Optionable<byte>.Some(TemporaryItemSlot.SLOT_INDEX));
+        VersusHud.Toast("Inventaire plein : l'objet est dans ta main. Lâche-le, ou change d'emplacement pour le poser.", 5f);
     }
 
     // ---------- held Versus items ----------
@@ -665,6 +691,24 @@ public class VersusLocal : MonoBehaviour
             if (hasBingBong) { CompleteMission(MissionType.BringBingBong); }
             // A new biome starts: new secret mission.
             mission = null;
+        }
+    }
+
+    // The game lights a fire only once every living player is there, so the first team waits for the other one.
+    // Meanwhile the unlit fire already keeps hunger away, with the game's own campfire buff (3 s, renewed every 2 s).
+    public static bool WaitingAtFire;
+    float nextFireWaitTick;
+
+    void UpdateFireWait(Character me)
+    {
+        if (Time.time < nextFireWaitTick) { return; }
+        nextFireWaitTick = Time.time + 2f;
+        WaitingAtFire = Plugin.CampfireList.Any(c => IsCampfireUsable(c) && c.state == Campfire.FireState.Off
+            && Vector3.Distance(c.transform.position, me.Center) <= c.moraleBoostRadius);
+        // A frozen fire trap keeps working: no hunger protection from fires until it ends.
+        if (WaitingAtFire && !LocalFireFrozen)
+        {
+            me.refs.afflictions.AddAffliction(new Peak.Afflictions.Affliction_NoHunger { totalTime = 3f });
         }
     }
 

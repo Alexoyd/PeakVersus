@@ -86,10 +86,10 @@ Avec [Gale](https://github.com/Kesomannen/gale) ou r2modman : installe **BepInEx
 | G | Attraper une cheville |
 | B | Boutique et vote (près d'un feu) |
 | F7 | Scores et chronique |
-| F6 | Options de partie |
+| F6 | Options de partie et touches |
 | F8 | Menu de test, réservé à l'hôte (donne des objets, mode solo) |
 
-Les touches se changent dans `BepInEx/config/com.github.Alexoyd.PeakVersus.cfg`.
+**Chacun peut changer ses touches en jeu** : ouvre les options (**F6**), section « Mes touches », clique sur une action puis appuie sur la nouvelle touche. La molette et les boutons latéraux de la souris marchent aussi. Le menu signale quand une touche sert déjà dans PEAK (par défaut, G fait aussi défiler les jumelles et le guide). Les touches sont aussi dans `BepInEx/config/com.github.Alexoyd.PeakVersus.cfg`.
 
 ---
 

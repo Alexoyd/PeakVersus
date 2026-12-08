@@ -152,7 +152,7 @@ public static partial class VersusGame
         BiomeModifier.Fog => "Brouillard : noms des adversaires masqués",
         BiomeModifier.SoftGravity => "Gravité molle : chutes moins douloureuses",
         BiomeModifier.GoldFever => "Fièvre de l'or : points des feux doublés",
-        BiomeModifier.TrapSale => "Pièges en promo : piège de feu à 2 pts",
+        BiomeModifier.TrapSale => "Pièges en promo : piège de feu à 1 pt",
         _ => "Aucun",
     };
 
@@ -263,7 +263,7 @@ public static partial class VersusGame
             if (hasMagnifier)
             {
                 AddPoints(user, 1);
-                MasterGiveVersusItem(user, VersusItemKind.CampfireTrap, refund: 0);
+                MasterGiveVersusItem(user, VersusItemKind.CampfireTrap, refund: 0, allowHandSlot: true);
                 Announce($"{name} a désamorcé un piège de feu ({TrapName(trap.type)}) : +1 pt et piège récupéré !", 6f);
                 State.chronicle.Add($"{name} a désamorcé le piège « {TrapName(trap.type)} » de l'{TeamName(trap.team)}");
             }
@@ -389,7 +389,7 @@ public static partial class VersusGame
         VersusProduct.Heal => 2,
         VersusProduct.Scissors => 3,
         VersusProduct.DefectivePiton => 3,
-        VersusProduct.CampfireTrap => State.modifier == BiomeModifier.TrapSale ? 2 : 4,
+        VersusProduct.CampfireTrap => State.modifier == BiomeModifier.TrapSale ? 1 : 2,
         VersusProduct.RerollModifier => 4,
         VersusProduct.Incense => 10,
         VersusProduct.ReserveCampfire => 3,
@@ -466,7 +466,7 @@ public static partial class VersusGame
                 if (!MasterGiveVersusItem(user, kind, refund: 0))
                 {
                     if (fromTeam) { State.teamPots[team] = State.Pot(team) + price; } else { AddPoints(user, price); }
-                    Announce("Inventaire plein : achat remboursé", 4f, user);
+                    Announce("Inventaire plein : libère un emplacement, achat remboursé", 4f, user);
                     Broadcast();
                     return;
                 }
@@ -477,11 +477,18 @@ public static partial class VersusGame
         Broadcast();
     }
 
-    public static bool MasterGiveVersusItem(string user, VersusItemKind kind, int refund)
+    // With all slots full, the game puts a new item in a temporary hand slot: it can't be put away, and a piton
+    // held there can't even be planted. Only allowHandSlot callers (a reward that works from the hand) accept that.
+    public static bool MasterGiveVersusItem(string user, VersusItemKind kind, int refund, bool allowHandSlot = false)
     {
         if (!IsMaster) { return false; }
         if (!VersusItems.TryGetBaseItem(kind, out ushort itemID)) { return false; }
         if (!Plugin.player_mapping.TryGetValue(user, out Player player) || player == null) { return false; }
+        if (!allowHandSlot && !player.itemSlots.Any(slot => slot.IsEmpty()))
+        {
+            if (refund > 0) { AddPoints(user, refund); }
+            return false;
+        }
         bool added = player.AddItem(itemID, VersusItems.CreateData(kind), out ItemSlot _);
         if (!added && refund > 0) { AddPoints(user, refund); }
         return added;

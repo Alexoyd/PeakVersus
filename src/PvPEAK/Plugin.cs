@@ -83,6 +83,7 @@ public partial class Plugin : BaseUnityPlugin
         SafePatch(typeof(ScoutmasterPatch));
         SafePatch(typeof(MoraleBoostPatch));
         SafePatch(typeof(Versus.VersusPatches));
+        SafePatch(typeof(Versus.VersusControlsPatches));
 
         Utility.CreateLocalization();
 

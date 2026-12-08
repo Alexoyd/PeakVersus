@@ -53,12 +53,13 @@ public class ConfigurationHandler
             "The maximum distance you must be from a campfire to steal another team's items, in world units."
         );
 
-        ConfigPushKey = _config.Bind("Controls", "Push Key", "F", "Touche pour pousser le joueur que tu regardes (nom de touche Unity Input System).");
-        ConfigAnkleKey = _config.Bind("Controls", "Ankle Grab Key", "G", "Touche pour attraper la cheville d'un joueur qui grimpe juste au-dessus de toi.");
-        ConfigShopKey = _config.Bind("Controls", "Shop Key", "B", "Touche pour ouvrir la boutique (près d'un feu de camp).");
-        ConfigGodMenuKey = _config.Bind("Controls", "God Menu Key", "F8", "Touche du menu de test (god mode).");
-        ConfigChronicleKey = _config.Bind("Controls", "Chronicle Key", "F7", "Touche pour afficher scores et chronique.");
-        ConfigOptionsKey = _config.Bind("Controls", "Options Key", "F6", "Touche des options de partie (hôte).");
+        const string keyHelp = " Plus simple : change-la en jeu, dans les options (F6 par défaut). Ici : nom de touche Unity Input System, à la position QWERTY (sur AZERTY, Q = la touche A), ou MouseMiddle, MouseBack, MouseForward.";
+        ConfigPushKey = _config.Bind("Controls", "Push Key", "F", "Touche pour pousser le joueur que tu regardes." + keyHelp);
+        ConfigAnkleKey = _config.Bind("Controls", "Ankle Grab Key", "G", "Touche pour attraper la cheville d'un joueur qui grimpe juste au-dessus de toi." + keyHelp);
+        ConfigShopKey = _config.Bind("Controls", "Shop Key", "B", "Touche pour ouvrir la boutique (près d'un feu de camp)." + keyHelp);
+        ConfigGodMenuKey = _config.Bind("Controls", "God Menu Key", "F8", "Touche du menu de test (god mode)." + keyHelp);
+        ConfigChronicleKey = _config.Bind("Controls", "Chronicle Key", "F7", "Touche pour afficher scores et chronique." + keyHelp);
+        ConfigOptionsKey = _config.Bind("Controls", "Options Key", "F6", "Touche des options : réglages de partie (hôte) et touches de chacun." + keyHelp);
         ConfigPushForce = _config.Bind("Tuning", "Push Force", 600f, "Force appliquée par une poussée.");
         ConfigAnkleForce = _config.Bind("Tuning", "Ankle Grab Force", 500f, "Force appliquée quand on tire une cheville.");
         ConfigPeakCountdown = _config.Bind("Tuning", "Peak Countdown", 75, "Secondes de compte à rebours au sommet (pacte ou mêlée).");

@@ -1,5 +1,14 @@
 # Changelog
 
+PEAK Versus 0.1.2
+========
+	- Touches réglables en jeu : options (F6), section « Mes touches ». Clic molette et boutons latéraux de la souris acceptés, échange automatique si la touche sert déjà à une autre action Versus, alerte si elle sert aussi dans PEAK
+	- Le HUD affiche les touches telles qu'elles sont écrites sur le clavier du joueur (AZERTY compris)
+	- Pas de faim en attendant l'autre équipe à un feu éteint (sauf feu gelé), et le HUD explique pourquoi le feu ne s'allume pas encore
+	- Boutique : inventaire plein = achat refusé et remboursé. Avant, l'objet atterrissait dans un emplacement temporaire inaccessible : impossible de le tenir, de le lâcher ou de le planter
+	- Un objet coincé dans cet emplacement temporaire est maintenant mis en main automatiquement : on peut le lâcher ou le poser en changeant d'emplacement
+	- Piège de feu moins cher : 2 pts de cagnotte d'équipe au lieu de 4, et 1 pt avec « Pièges en promo » au lieu de 2
+
 PEAK Versus 0.1.1
 ========
 Compatibilité PEAK 3.1.0.
