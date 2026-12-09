@@ -15,6 +15,10 @@ public enum VersusItemKind
     Incense = 4,
     CampfireTrap = 5,
     Relic = 6,
+    Shortcut = 7,
+    DuelGun = 8,
+    PathGuide = 9,
+    PrankGun = 10,
 }
 
 // Versus items are vanilla items tagged with a custom key in their instance data.
@@ -24,6 +28,7 @@ public static class VersusItems
     public const DataEntryKey KindKey = (DataEntryKey)201;
     public const DataEntryKey UsesKey = (DataEntryKey)202;
     public const int ScissorsUses = 2;
+    public const int PathGuideUses = 3;
 
     static readonly Dictionary<VersusItemKind, ushort> baseItems = new();
 
@@ -35,6 +40,10 @@ public static class VersusItems
         VersusItemKind.Incense => "Encens du retour",
         VersusItemKind.CampfireTrap => "Piège de feu",
         VersusItemKind.Relic => "Relique",
+        VersusItemKind.Shortcut => "Raccourci",
+        VersusItemKind.DuelGun => "Pistolet de duel",
+        VersusItemKind.PathGuide => "Œil du guide",
+        VersusItemKind.PrankGun => "Pistolet farceur",
         _ => "",
     };
 
@@ -46,6 +55,11 @@ public static class VersusItems
         VersusItemKind.Incense => "Maintenir [clic gauche] 10 s : ranime un joueur mort à l'endroit de sa mort.",
         VersusItemKind.CampfireTrap => "[Clic gauche] près d'un feu : le piège pour l'équipe adverse.",
         VersusItemKind.Relic => "Rapporte-la à un feu de camp : +2 pts. On peut te la voler.",
+        // The way back stays a surprise: that's the joke.
+        VersusItemKind.Shortcut => "[Clic gauche], les pieds sur terre : te téléporte au prochain feu de camp. Usage unique.",
+        VersusItemKind.DuelGun => "[Clic gauche] : tirer. Ne sert que pendant un duel, et disparaît à la fin.",
+        VersusItemKind.PrankGun => "[Clic gauche], les pieds au sol : 3 tirs, chacun bouchon (une poussée à distance) ou glu (5 s collé). Pas près des feux.",
+        VersusItemKind.PathGuide => "Très rare. [Clic gauche] : montre 5 secondes le début du chemin le plus simple vers le prochain feu. 3 utilisations.",
         _ => "",
     };
 
@@ -57,6 +71,9 @@ public static class VersusItems
         VersusItemKind.Incense => new Color(0.65f, 0.3f, 1f),
         VersusItemKind.CampfireTrap => new Color(1f, 0.5f, 0.1f),
         VersusItemKind.Relic => new Color(0.2f, 1f, 0.9f),
+        VersusItemKind.Shortcut => new Color(1f, 0.4f, 0.8f),
+        VersusItemKind.DuelGun => new Color(0.9f, 0.1f, 0.1f),
+        VersusItemKind.PathGuide => new Color(0.55f, 0.95f, 1f),
         _ => null,
     };
 
@@ -99,7 +116,7 @@ public static class VersusItems
 
     public static bool HasNoVanillaUse(VersusItemKind kind)
     {
-        return kind == VersusItemKind.Scissors || kind == VersusItemKind.Incense || kind == VersusItemKind.CampfireTrap || kind == VersusItemKind.Relic;
+        return kind == VersusItemKind.Scissors || kind == VersusItemKind.Incense || kind == VersusItemKind.CampfireTrap || kind == VersusItemKind.Relic || kind == VersusItemKind.Shortcut || kind == VersusItemKind.DuelGun || kind == VersusItemKind.PathGuide || kind == VersusItemKind.PrankGun;
     }
 
     public static bool HasBingBong(Character character)
@@ -123,6 +140,14 @@ public static class VersusItems
         {
             data.RegisterNewEntry<IntItemData>(UsesKey).Value = ScissorsUses;
         }
+        if (kind == VersusItemKind.PrankGun)
+        {
+            data.RegisterNewEntry<IntItemData>(UsesKey).Value = VersusGame.PrankGunShots;
+        }
+        if (kind == VersusItemKind.PathGuide)
+        {
+            data.RegisterNewEntry<IntItemData>(UsesKey).Value = PathGuideUses;
+        }
         return data;
     }
 
@@ -140,6 +165,12 @@ public static class VersusItems
             VersusItemKind.Incense => [i => i.GetComponent<Action_LightCandle>() != null, i => i.GetComponent<Action_LightLantern>() != null],
             VersusItemKind.CampfireTrap => [i => i.GetComponent<Action_Guidebook>() != null, i => i.GetComponent<Action_Passport>() != null, i => i.GetComponentInChildren<CompassPointer>(true) != null],
             VersusItemKind.Relic => [i => i.GetComponent<Action_StrangeGem>() != null, i => i.GetComponentInChildren<CompassPointer>(true) != null],
+            VersusItemKind.Shortcut => [i => i.GetComponent<Action_WarpToRandomPlayer>() != null, i => i.GetComponentInChildren<CompassPointer>(true) != null],
+            // The game's dart blowgun: it already looks like a gun and carries a shot sound.
+            // A golden pirate compass: it looks like a treasure.
+            VersusItemKind.PathGuide => [i => i.name == "Pirate Compass", i => i.GetComponentInChildren<CompassPointer>(true) != null],
+            VersusItemKind.PrankGun => [i => i.GetComponentInChildren<Action_RaycastDart>(true) != null, i => i.GetComponent<Actions_Binoculars>() != null],
+            VersusItemKind.DuelGun => [i => i.GetComponentInChildren<Action_RaycastDart>(true) != null, i => i.GetComponent<Actions_Binoculars>() != null],
             _ => [],
         };
         foreach (Func<Item, bool> matcher in matchers)

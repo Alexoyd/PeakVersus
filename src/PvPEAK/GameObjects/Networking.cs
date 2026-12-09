@@ -24,6 +24,7 @@ public class Networking : MonoBehaviourPunCallbacks
         Plugin.ItsPvPEAK = itis;
         if (itis)
         {
+            Versus.VersusVersionGate.CheckHostVersion();
             foreach (Campfire campfire in Plugin.CampfireList)
             {
                 if (!campfire.gameObject.transform.parent.gameObject.name.ToLower().Contains("wings"))

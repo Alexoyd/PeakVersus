@@ -84,6 +84,14 @@ public partial class Plugin : BaseUnityPlugin
         SafePatch(typeof(MoraleBoostPatch));
         SafePatch(typeof(Versus.VersusPatches));
         SafePatch(typeof(Versus.VersusControlsPatches));
+        SafePatch(typeof(Versus.VersusVersionGatePatches));
+        SafePatch(typeof(Versus.VersusRelicPatches));
+        SafePatch(typeof(Versus.VersusDuelPatches));
+        SafePatch(typeof(Versus.VersusTowerPatches));
+        SafePatch(typeof(Versus.VersusTetherPatches));
+        SafePatch(typeof(Versus.VersusGuideCompassPatches));
+        SafePatch(typeof(Versus.VersusWipePatches));
+        SafePatch(typeof(Versus.VersusPrankPatches));
 
         Utility.CreateLocalization();
 

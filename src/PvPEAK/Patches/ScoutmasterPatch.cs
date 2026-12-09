@@ -44,6 +44,8 @@ namespace PvPEAK.Patches
         static bool LookForTargetPrefix(Scoutmaster __instance)
         {
             if (!Plugin.ItsPvPEAK) { return true; }
+            // A duel pauses the race: everyone stands at the arena, nobody is ahead of anyone.
+            if (Versus.VersusGame.DuelRunning) { return false; }
             if (__instance.ViableTargets() < 2 || __instance.sinceLookForTarget < 30f)
             {
                 return false;
@@ -130,7 +132,7 @@ namespace PvPEAK.Patches
         static bool ScoutmasterVerifyTargetPrefix(Scoutmaster __instance)
         {
             if (!Plugin.ItsPvPEAK) { return true; }
-            if (__instance.ViableTargets() < 2 || __instance.preventSpawning || __instance.currentTarget == null)
+            if (__instance.ViableTargets() < 2 || __instance.preventSpawning || __instance.currentTarget == null || Versus.VersusGame.DuelRunning)
             {
                 __instance.SetCurrentTarget(null);
                 return false;

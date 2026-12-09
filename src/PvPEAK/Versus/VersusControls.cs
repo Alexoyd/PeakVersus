@@ -31,6 +31,9 @@ public static class VersusControls
             yield return ("Boutique et vote", config.ConfigShopKey);
             yield return ("Scores et chronique", config.ConfigChronicleKey);
             yield return ("Options", config.ConfigOptionsKey);
+            yield return ("Accepter un duel", config.ConfigDuelAcceptKey);
+            yield return ("Refuser un duel", config.ConfigDuelDeclineKey);
+            yield return ("S'encorder / se détacher", config.ConfigTetherKey);
             if (config.GodMenuEnabled) { yield return ("Menu de test (hôte)", config.ConfigGodMenuKey); }
         }
     }

@@ -75,13 +75,75 @@ public static partial class VersusGame
 
     // ---------- relics ----------
 
-    public static void SpawnRelicsAfter(int campfire)
+    // The game only switches a biome on when its fire is lit, piece by piece (the ground is one of the last
+    // pieces). Placing relics on first arrival found no ground at all: they are placed once the new segment is
+    // active, a few seconds later, with a few retries while it finishes loading.
+    static int relicSegmentPending = -1;
+    static float relicSpawnAt;
+    static int relicTries;
+    static readonly HashSet<int> relicSegmentsDone = new();
+
+    static void ResetRelicSpawns()
     {
-        Campfire? from = Plugin.CampfireList.FirstOrDefault(c => c != null && VersusLocal.CampfireID(c) == campfire);
-        if (from == null) { return; }
-        Campfire? to = Plugin.CampfireList.FirstOrDefault(c => c != null && (int)c.advanceToSegment == (int)from.advanceToSegment + 1);
-        if (to == null) { return; }
-        SpawnRelicsBetween(from.transform.position, to.transform.position);
+        relicSegmentPending = -1;
+        relicSegmentsDone.Clear();
+    }
+
+    public static void OnSegmentActivated(int segment)
+    {
+        if (!IsMaster || !Active || segment <= 0 || relicSegmentsDone.Contains(segment)) { return; }
+        relicSegmentPending = segment;
+        relicSpawnAt = Time.time + 6f;
+        relicTries = 0;
+    }
+
+    static void TrySpawnPendingRelics()
+    {
+        if (relicSegmentPending < 0 || Time.time < relicSpawnAt) { return; }
+        int segment = relicSegmentPending;
+        int spawned = SpawnRelicsInSegment(segment);
+        relicTries++;
+        // -1: nothing to place here (no fire above this segment). 0: the ground isn't loaded yet, try again.
+        if (spawned != 0 || relicTries >= 4)
+        {
+            relicSegmentsDone.Add(segment);
+            relicSegmentPending = -1;
+            // The ground is loaded now: the biome's duel arena goes in at the same time.
+            Campfire? from = CampfireAdvancingTo(segment);
+            Campfire? to = CampfireAdvancingTo(segment + 1);
+            if (from != null && to != null) { PlaceBiomeEvent(segment, from.transform.position, to.transform.position); }
+            else
+            {
+                State.arena = null;
+                State.tower = null;
+                Broadcast();
+            }
+            return;
+        }
+        relicSpawnAt = Time.time + 4f;
+    }
+
+    // Alternative biomes (Alpine or Mesa) both have campfires: prefer the ones actually in play.
+    static Campfire? CampfireAdvancingTo(int segment)
+    {
+        return Plugin.CampfireList
+            .Where(c => c != null && (int)c.advanceToSegment == segment)
+            .OrderByDescending(c => c.state != Campfire.FireState.Off)
+            .ThenByDescending(c => c.gameObject.activeInHierarchy)
+            .FirstOrDefault();
+    }
+
+    // Between the fire that opened this segment and the fire at its top.
+    static int SpawnRelicsInSegment(int segment)
+    {
+        Campfire? from = CampfireAdvancingTo(segment);
+        Campfire? to = CampfireAdvancingTo(segment + 1);
+        if (from == null || to == null)
+        {
+            Plugin.Logger.LogInfo($"No relics for segment {segment}: no campfire pair");
+            return -1;
+        }
+        return SpawnRelicsBetween(from.transform.position, to.transform.position);
     }
 
     public static void SpawnRelicsForFirstBiome(Vector3 spawn)
@@ -89,11 +151,12 @@ public static partial class VersusGame
         Campfire? first = Plugin.CampfireList.Where(c => c != null && (int)c.advanceToSegment >= 1).OrderBy(c => (int)c.advanceToSegment).FirstOrDefault();
         if (first == null) { return; }
         SpawnRelicsBetween(spawn, first.transform.position);
+        PlaceBiomeEvent(0, spawn, first.transform.position);
     }
 
-    static void SpawnRelicsBetween(Vector3 a, Vector3 b)
+    static int SpawnRelicsBetween(Vector3 a, Vector3 b)
     {
-        if (!IsMaster || !VersusItems.TryGetBaseItem(VersusItemKind.Relic, out ushort itemID)) { return; }
+        if (!IsMaster || !VersusItems.TryGetBaseItem(VersusItemKind.Relic, out ushort itemID)) { return -1; }
         Item prefab = SingletonAsset<ItemDatabase>.Instance.itemLookup[itemID];
         Vector3 path = b - a;
         Vector3 side = Vector3.Cross(new Vector3(path.x, 0f, path.z).normalized, Vector3.up);
@@ -112,6 +175,7 @@ public static partial class VersusGame
             spawned++;
         }
         Plugin.Logger.LogInfo($"Spawned {spawned} relics");
+        return spawned;
     }
 
     public static void MasterDepositRelics(string user, int count)

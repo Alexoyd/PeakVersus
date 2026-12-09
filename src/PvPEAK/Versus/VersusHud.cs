@@ -16,6 +16,8 @@ public class VersusHud : MonoBehaviour
     bool godOpen;
     bool chronicleOpen;
     bool optionsOpen;
+    bool duelOpen;
+    Rect duelRect = new(440, 160, 380, 260);
     Rect optionsRect = new(440, 80, 420, 380);
     bool infiniteStamina;
     string vanillaFilter = "";
@@ -28,6 +30,8 @@ public class VersusHud : MonoBehaviour
     GUIStyle? boxStyle;
     GUIStyle? labelStyle;
     GUIStyle? headStyle;
+    GUIStyle? versionStyle;
+    GUIStyle? bannerStyle;
 
     void Awake() => instance = this;
 
@@ -43,6 +47,30 @@ public class VersusHud : MonoBehaviour
     {
         if (instance == null) { return; }
         Character me = Character.localCharacter;
+        if (instance.duelOpen)
+        {
+            instance.duelOpen = false;
+            return;
+        }
+        if (!instance.shopOpen && VersusGame.DuelRunning)
+        {
+            Toast("Pas de boutique pendant un duel", 2f);
+            return;
+        }
+        // In the duel arena the same key opens the challenge window.
+        ArenaRecord? arena = VersusGame.State.arena;
+        if (!instance.shopOpen && me != null && arena != null && VersusGame.InArena(me.Center))
+        {
+            if (arena.used) { Toast("Cette arène a déjà servi : rendez-vous à la prochaine", 2f); }
+            else if (VersusGame.State.duel.phase != DuelPhase.None) { Toast("Un défi est déjà en cours", 2f); }
+            else { instance.duelOpen = true; }
+            return;
+        }
+        if (!instance.shopOpen && VersusLocal.Visiting)
+        {
+            Toast("La boutique est fermée aux touristes", 2f);
+            return;
+        }
         if (!instance.shopOpen && (me == null || !VersusLocal.NearCampfire(me.Center)))
         {
             Toast("La boutique n'est ouverte qu'aux feux de camp", 2f);
@@ -74,7 +102,7 @@ public class VersusHud : MonoBehaviour
         instance.chronicleOpen = !instance.chronicleOpen;
     }
 
-    bool AnyWindowOpen => shopOpen || godOpen || chronicleOpen || optionsOpen;
+    bool AnyWindowOpen => shopOpen || godOpen || chronicleOpen || optionsOpen || duelOpen;
     public static bool IsAnyWindowOpen => instance != null && instance.AnyWindowOpen;
 
     void Update()
@@ -96,14 +124,21 @@ public class VersusHud : MonoBehaviour
         labelStyle = new GUIStyle(GUI.skin.label) { richText = true, fontSize = 14, wordWrap = true };
         headStyle = new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, richText = true };
         headStyle.normal.textColor = new Color(1f, 0.3f, 0.25f);
+        versionStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, alignment = TextAnchor.LowerRight };
+        versionStyle.normal.textColor = new Color(1f, 1f, 1f, 0.6f);
+        bannerStyle = new GUIStyle(GUI.skin.label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, richText = true };
+        bannerStyle.normal.textColor = new Color(1f, 0.85f, 0.75f);
     }
 
     void OnGUI()
     {
         EnsureStyles();
+        VersusPathGuide.DrawOverlay();
         DrawToasts();
+        // Always on screen, menus included: everyone can check they run the same version.
+        GUI.Label(new Rect(Screen.width - 310f, Screen.height - 28f, 300f, 22f), $"PEAK Versus {Plugin.Version}", versionStyle);
         if (godOpen) { godRect = GUILayout.Window(98401, godRect, DrawGod, "PEAK Versus — menu de test"); }
-        if (optionsOpen) { optionsRect = GUILayout.Window(98404, optionsRect, DrawOptions, "PEAK Versus — options et touches"); }
+        if (optionsOpen) { optionsRect = GUILayout.Window(98404, optionsRect, DrawOptions, $"PEAK Versus {Plugin.Version} — options et touches"); }
         if (VersusGame.Active && (VersusLocal.InAirport || (VersusLocal.SecondsSinceRunStart >= 0f && VersusLocal.SecondsSinceRunStart < 40f)))
         {
             DrawTeamRoster();
@@ -114,6 +149,15 @@ public class VersusHud : MonoBehaviour
 
         DrawHud(me);
         DrawWorldLabels(me);
+        DrawArenaMarker(me);
+        VersusPrank.DrawGlueLabels(me, headStyle!);
+        DrawTowerMarker(me);
+        DrawDuelBanner(me);
+        if (duelOpen)
+        {
+            if (VersusGame.State.duel.phase != DuelPhase.None || !VersusGame.InArena(me.Center)) { duelOpen = false; }
+            else { duelRect = GUILayout.Window(98405, duelRect, DrawDuelWindow, "Défier en duel"); }
+        }
         if (shopOpen) { shopRect = GUILayout.Window(98402, shopRect, DrawShop, "Boutique du feu de camp"); }
         if (chronicleOpen) { chronicleRect = GUILayout.Window(98403, chronicleRect, DrawChronicle, "Scores et chronique"); }
     }
@@ -169,6 +213,34 @@ public class VersusHud : MonoBehaviour
         }
         foreach (EffectRecord effect in state.effects.Where(e => e.team == team)) { lines.Add($"<color=#ff8866>Piège subi : {VersusGame.TrapName(effect.type)}</color>"); }
         if (state.IsPerjured(user)) { lines.Add("<color=#ff4444><b>PARJURE</b> jusqu'au prochain feu</color>"); }
+        DuelRecord duel = state.duel;
+        if (duel.phase == DuelPhase.Invite)
+        {
+            int left = System.Math.Max(0, (int)System.Math.Ceiling(duel.phaseEnd - VersusGame.Now));
+            lines.Add(duel.b == user
+                ? $"<color=#ff6655><b>{state.NameOf(duel.a)} te défie en duel !</b> [{KeyLabel(Plugin.ConfigurationHandler.ConfigDuelAcceptKey)}] accepter · [{KeyLabel(Plugin.ConfigurationHandler.ConfigDuelDeclineKey)}] refuser ({left} s)</color>"
+                : $"<color=#ff9988>{state.NameOf(duel.a)} défie {state.NameOf(duel.b)} en duel… ({left} s)</color>");
+        }
+        else if (duel.phase == DuelPhase.None && state.arena != null && !state.arena.used && VersusGame.InArena(me.Center))
+        {
+            lines.Add($"<color=#ff6655>Arène de duel : [{KeyLabel(Plugin.ConfigurationHandler.ConfigShopKey)}] défier un adversaire</color>");
+        }
+        if (me.data.dead)
+        {
+            bool teammateUp = Character.AllCharacters.Any(c => c != null && c != me && !c.isBot && !c.data.dead && VersusGame.TeamKey(c) == team);
+            lines.Add(teammateUp
+                ? "<color=#bbbbbb>Tu es tombé : tu suis ton coéquipier. Tu reviendras quand un feu s'allumera.</color>"
+                : $"<color=#bbbbbb>Ton équipe est hors-jeu : tu regardes les adversaires. Tu reviendras au prochain feu allumé ; si tout le monde tombe, retour au dernier feu (−{VersusGame.WipePenalty} pts chacun).</color>");
+        }
+        TetherRecord? tether = state.TetherOf(user);
+        if (tether != null)
+        {
+            lines.Add($"<color=#d9b38c>Encordé à {state.NameOf(tether.Partner(user))} · [{KeyLabel(Plugin.ConfigurationHandler.ConfigTetherKey)}] te détacher</color>");
+        }
+        else if (me.data.currentItem != null && me.data.currentItem.GetComponent<RopeSpool>() != null && VersusItems.HeldKind(me) == VersusItemKind.None)
+        {
+            lines.Add($"<color=#d9b38c>Corde en main : [{KeyLabel(Plugin.ConfigurationHandler.ConfigTetherKey)}] t'encorder à un coéquipier proche</color>");
+        }
         if (VersusLocal.Instance?.mission is MissionType mission) { lines.Add($"<color=#aaddff>Mission secrète : {VersusLocal.MissionText(mission)}</color>"); }
         VersusItemKind held = VersusItems.HeldKind(me);
         if (held != VersusItemKind.None) { lines.Add($"<color=#ccffcc>{VersusItems.DisplayName(held)} : {VersusItems.Description(held)}</color>"); }
@@ -271,6 +343,16 @@ public class VersusHud : MonoBehaviour
         GUI.DragWindow();
     }
 
+    // The host knows every player's mod version: show it next to their name in the lobby roster.
+    static string VersionTag(Character character)
+    {
+        if (!PhotonNetwork.IsMasterClient) { return ""; }
+        if (character.IsLocal) { return $" ({Plugin.Version})"; }
+        GameObjects.Networking? networking = character.player != null ? character.player.GetComponent<GameObjects.Networking>() : null;
+        string? version = networking != null ? networking.PvPEAKVersion : null;
+        return version == null ? " (?)" : version == Plugin.Version ? $" ({version})" : $" <color=#ff5555>({version})</color>";
+    }
+
     void DrawTeamRoster()
     {
         List<IGrouping<string, Character>> teams = PlayerHandler.GetAllPlayerCharacters()
@@ -280,7 +362,7 @@ public class VersusHud : MonoBehaviour
         List<string> lines = new() { "<b>Équipes détectées</b> (même couleur de scout = même équipe)" };
         foreach (IGrouping<string, Character> team in teams)
         {
-            string names = string.Join(", ", team.Select(c => c.photonView.Owner.NickName));
+            string names = string.Join(", ", team.Select(c => c.photonView.Owner.NickName + VersionTag(c)));
             string warning = team.Count() > 2 ? "  <color=#ff5555>trop de joueurs !</color>" : "";
             lines.Add($"<color=#{team.Key}>Équipe {VersusGame.ColorName(team.Key)}</color> : {names}{warning}");
         }
@@ -349,6 +431,85 @@ public class VersusHud : MonoBehaviour
         if (GUILayout.Button("Touches par défaut")) { VersusControls.ResetDefaults(); }
     }
 
+    // ---------- duel arena ----------
+
+    // Visible from anywhere while the arena is open, in case the red halo is hidden by the terrain.
+    void DrawArenaMarker(Character me)
+    {
+        ArenaRecord? arena = VersusGame.State.arena;
+        Camera cam = Camera.main;
+        if (arena == null || arena.used || cam == null || VersusGame.DuelRunning) { return; }
+        float distance = Vector3.Distance(me.Center, arena.Center());
+        if (distance < arena.radius + 2f) { return; }
+        Vector3 screen = cam.WorldToScreenPoint(arena.Center() + Vector3.up * 4f);
+        if (screen.z < 0f) { return; }
+        GUI.Label(new Rect(screen.x - 150f, Screen.height - screen.y - 20f, 300f, 40f), $"<color=#ff5544>ARÈNE DE DUEL · {distance * CharacterStats.unitsToMeters:0} m</color>", headStyle);
+    }
+
+    void DrawTowerMarker(Character me)
+    {
+        TowerRecord? tower = VersusGame.State.tower;
+        Camera cam = Camera.main;
+        if (tower == null || tower.emptied || cam == null || VersusGame.DuelRunning) { return; }
+        float distance = Vector3.Distance(me.Center, tower.Base());
+        if (distance < 12f) { return; }
+        Vector3 screen = cam.WorldToScreenPoint(tower.Top() + Vector3.up * 3f);
+        if (screen.z < 0f) { return; }
+        GUI.Label(new Rect(screen.x - 150f, Screen.height - screen.y - 20f, 300f, 40f), $"<color=#ffcc33>TOUR · {distance * CharacterStats.unitsToMeters:0} m</color>", headStyle);
+    }
+
+    void DrawDuelBanner(Character me)
+    {
+        DuelRecord duel = VersusGame.State.duel;
+        if (duel.phase < DuelPhase.Gather) { return; }
+        VersusState state = VersusGame.State;
+        string score = $"{state.NameOf(duel.a)}  {duel.scoreA} – {duel.scoreB}  {state.NameOf(duel.b)}";
+        double left = duel.phaseEnd - VersusGame.Now;
+        string text = duel.phase switch
+        {
+            DuelPhase.Gather => $"DUEL : {state.NameOf(duel.a)} contre {state.NameOf(duel.b)}\n<size=20>Tout le monde à l'arène !</size>",
+            DuelPhase.Countdown => $"{score}\n<size=40>{System.Math.Max(1, (int)System.Math.Ceiling(left))}</size>",
+            DuelPhase.Fight => $"{score}\n<size=20>TIREZ !   {TimeLeft(duel.deadline)}</size>",
+            DuelPhase.Down => score,
+            DuelPhase.Result => duel.winner == ""
+                ? $"Match nul\n<size=20>{score}</size>"
+                : $"{state.NameOf(duel.winner)} gagne le duel !\n<size=20>{score}{(duel.reward == "" ? "" : $" · gain : {duel.reward}")}</size>",
+            _ => "",
+        };
+        GUI.Label(new Rect(Screen.width / 2f - 400f, Screen.height * 0.18f, 800f, 110f), text, bannerStyle);
+        // Crosshair for the duelists while they can shoot.
+        if (duel.phase == DuelPhase.Fight && VersusDuelLocal.AmDuelist && VersusItems.HeldKind(me) == VersusItemKind.DuelGun)
+        {
+            GUI.Label(new Rect(Screen.width / 2f - 20f, Screen.height / 2f - 20f, 40f, 40f), "<color=#ff4433>+</color>", bannerStyle);
+        }
+    }
+
+    static string TimeLeft(double deadline)
+    {
+        int seconds = System.Math.Max(0, (int)(deadline - VersusGame.Now));
+        return $"{seconds / 60}:{seconds % 60:00}";
+    }
+
+    void DrawDuelWindow(int id)
+    {
+        VersusState state = VersusGame.State;
+        string user = VersusGame.LocalUser;
+        GUILayout.Label($"Premier à {VersusGame.DuelFragsToWin} frags. Le gagnant repart avec un objet rare. Pendant le duel, tout le monde est amené à l'arène, puis revient à sa place : la course est en pause.", labelStyle);
+        GUILayout.Space(4);
+        List<KeyValuePair<string, string>> enemies = state.playerNames.Where(p => VersusGame.IsEnemyUser(user, p.Key)).ToList();
+        if (enemies.Count == 0) { GUILayout.Label("Aucun adversaire à défier.", labelStyle); }
+        foreach (KeyValuePair<string, string> enemy in enemies)
+        {
+            if (GUILayout.Button($"Défier {enemy.Value}"))
+            {
+                VersusNet.ToMaster(nameof(VersusNet.RPC_DuelChallenge), enemy.Key);
+                duelOpen = false;
+            }
+        }
+        if (GUILayout.Button("Fermer")) { duelOpen = false; }
+        GUI.DragWindow();
+    }
+
     void GiveVanillaButton(string label, System.Func<Item, bool> match)
     {
         if (!GUILayout.Button(label)) { return; }
@@ -384,13 +545,13 @@ public class VersusHud : MonoBehaviour
         }
         GUILayout.Label("<b>Objets Versus</b>", labelStyle);
         GUILayout.BeginHorizontal();
-        foreach (VersusItemKind kind in new[] { VersusItemKind.Scissors, VersusItemKind.DefectivePiton, VersusItemKind.Magnifier })
+        foreach (VersusItemKind kind in new[] { VersusItemKind.Scissors, VersusItemKind.DefectivePiton, VersusItemKind.Magnifier, VersusItemKind.DuelGun, VersusItemKind.PrankGun })
         {
             if (GUILayout.Button(VersusItems.DisplayName(kind))) { VersusNet.ToMaster(nameof(VersusNet.RPC_GodGive), user, (int)kind); }
         }
         GUILayout.EndHorizontal();
         GUILayout.BeginHorizontal();
-        foreach (VersusItemKind kind in new[] { VersusItemKind.Incense, VersusItemKind.CampfireTrap, VersusItemKind.Relic })
+        foreach (VersusItemKind kind in new[] { VersusItemKind.Incense, VersusItemKind.CampfireTrap, VersusItemKind.Relic, VersusItemKind.Shortcut, VersusItemKind.PathGuide })
         {
             if (GUILayout.Button(VersusItems.DisplayName(kind))) { VersusNet.ToMaster(nameof(VersusNet.RPC_GodGive), user, (int)kind); }
         }
@@ -423,6 +584,13 @@ public class VersusHud : MonoBehaviour
         }
         GUILayout.EndHorizontal();
         Character me = Character.localCharacter;
+        GUILayout.Label("<b>Événements de biome</b> (arène : avec « Test solo », on peut se défier soi-même)", labelStyle);
+        GUILayout.BeginHorizontal();
+        if (me != null && GUILayout.Button("Placer l'arène ici")) { VersusNet.ToMaster(nameof(VersusNet.RPC_GodPlaceArena), me.Center); }
+        if (me != null && GUILayout.Button("Tour devant moi")) { VersusNet.ToMaster(nameof(VersusNet.RPC_GodPlaceTower), me.Center, me.data.lookDirection); }
+        if (GUILayout.Button("Finir le duel : je gagne")) { VersusNet.ToMaster(nameof(VersusNet.RPC_GodEndDuel), user); }
+        if (GUILayout.Button("Analyser le halo des amulettes")) { VersusArenaFx.DumpAmuletShrine(); }
+        GUILayout.EndHorizontal();
         if (me != null && GUILayout.Button("Simuler mon arrivée au feu le plus proche (+ déclenche son piège)"))
         {
             Campfire? nearest = Plugin.CampfireList.Where(c => c != null).OrderBy(c => Vector3.Distance(c.transform.position, me.Center)).FirstOrDefault();

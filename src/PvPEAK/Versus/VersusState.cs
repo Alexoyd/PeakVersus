@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using UnityEngine;
 
 namespace PvPEAK.Versus;
 
@@ -60,6 +61,95 @@ public class EffectRecord
     public double start;
 }
 
+public enum DuelPhase
+{
+    None = 0,
+    Invite = 1,     // waiting for the challenged player's answer
+    Gather = 2,     // everyone is being brought to the arena
+    Countdown = 3,  // 3-2-1, guns locked
+    Fight = 4,
+    Down = 5,       // someone was hit: short ragdoll, then a new round
+    Result = 6,     // final score on screen, then everyone goes back
+}
+
+// One duel arena per biome. Positions are stored as plain floats: Vector3 does not survive the JSON state.
+public class ArenaRecord
+{
+    public int id;
+    public int segment;
+    public float x, y, z;
+    public float radius = 8f;
+    public float[] pads = new float[6];
+    public List<float> spectatorSpots = new();
+    public bool used;
+    public List<string> visited = new();
+    public List<string> declined = new();
+
+    public Vector3 Center() => new(x, y, z);
+    public Vector3 Pad(int index) => new(pads[index * 3], pads[index * 3 + 1], pads[index * 3 + 2]);
+
+    public Vector3 SpectatorSpot(int index)
+    {
+        int count = spectatorSpots.Count / 3;
+        if (count == 0) { return Center() + Vector3.right * (radius + 3f) + Vector3.up; }
+        index = Mathf.Abs(index) % count;
+        return new Vector3(spectatorSpots[index * 3], spectatorSpots[index * 3 + 1], spectatorSpots[index * 3 + 2]);
+    }
+}
+
+// One block of the rock tower: a rock mesh of the biome, found by name on every machine, placed and scaled the
+// same way everywhere so the climbing surfaces match.
+public class TowerPiece
+{
+    public string mesh = "";
+    public int vertices;
+    public string collider = "";
+    public int colliderVertices;
+    public float px, py, pz;
+    public float yaw;
+    public float scale = 1f;
+}
+
+public class TowerRecord
+{
+    public int id;
+    public int segment;
+    public float x, y, z;
+    public float top;
+    public List<TowerPiece> pieces = new();
+    public List<int> luggage = new();
+    public bool emptied;
+
+    public Vector3 Base() => new(x, y, z);
+    public Vector3 Top() => new(x, top, z);
+}
+
+// Two teammates tied together with a rope.
+public class TetherRecord
+{
+    public string a = "";
+    public string b = "";
+    public float length = 8f;
+
+    public string Partner(string user) => user == a ? b : a;
+}
+
+public class DuelRecord
+{
+    public int id;
+    public DuelPhase phase = DuelPhase.None;
+    public string a = "";   // challenger
+    public string b = "";   // challenged
+    public int scoreA;
+    public int scoreB;
+    public int round;
+    public double phaseEnd;
+    public double deadline;
+    public string winner = "";
+    public string reward = "";
+    public List<string> spectators = new();
+}
+
 // Whole-game state. The master client owns it and broadcasts it as JSON after every change.
 public class VersusState
 {
@@ -95,6 +185,17 @@ public class VersusState
     public double finalCountdownEnd;
     public float highestFall = 0f;
     public string highestFallBy = "";
+
+    // Duel arena of the current biome, and the duel in progress
+    public ArenaRecord? arena;
+    public DuelRecord duel = new();
+    // The other biome event: a rock tower with pitons and golden suitcases on top
+    public TowerRecord? tower;
+    public List<TetherRecord> tethers = new();
+    // Pistolet farceur: who is glued, until when (network time)
+    public Dictionary<string, double> gluedUntil = new();
+
+    public TetherRecord? TetherOf(string user) => tethers.FirstOrDefault(t => t.a == user || t.b == user);
 
     public int Wallet(string user) => wallets.TryGetValue(user, out int v) ? v : 0;
     public int Pot(string team) => teamPots.TryGetValue(team, out int v) ? v : 0;

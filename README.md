@@ -40,7 +40,25 @@ Les feux de camp sont des **zones de trêve** : aucune attaque à moins de 15 m.
 | **Piège de feu** | Piège un feu pour l'équipe adverse : hoquet, poil à gratter, bûche-ressort, fringale, fumée révélatrice ou feu gelé (les feux ne réchauffent ni ne soignent plus), jusqu'au feu suivant. |
 | **Encens du retour** | Très rare. 10 s d'incantation pour ranimer un joueur à l'endroit de sa mort, même un adversaire. |
 | **Reliques** | Cachées hors du chemin dans chaque biome. Rapportez-les à un feu. |
+| **Pistolet farceur** | Boutique (4 pts) ou valises de la tour. 3 tirs, chacun au hasard : **bouchon** (une poussée à distance) ou **glu** (collé 5 s, le temps de le doubler ou de fouiller son sac). Pieds au sol pour tirer, jamais près des feux ni pendant la finale. |
+| **Œil du guide** | Très rare (valises de la tour, victoire en duel). L'écran s'assombrit 5 secondes et le début du chemin le plus simple vers le prochain feu s'illumine. 3 utilisations. |
+| **Raccourci** | Te téléporte au prochain feu de camp. 1 pt à la boutique. Essaie, tu verras. |
 | **Bing Bong** | La mascotte. Le porter jusqu'à un feu rapporte des points. Volez-le. |
+
+### Corde d'encordement
+Avec une corde en main, **H** près d'un coéquipier vous attache (environ 13 m de corde). Si l'un tombe, l'autre le retient comme un piton humain. Ce n'est jamais gratuit : il porte le poids de son coéquipier (barre d'endurance plus courte) et paie en endurance, peu bien calé sur une plateforme, énormément accroché à une paroi (environ 5 s de barre en grimpant avec son coéquipier pendu). Il peut le hisser, mais pas longtemps. À court d'endurance, il lâche et se fait entraîner. **H** à nouveau pour se détacher et récupérer la corde.
+
+### Événements de biome
+Chaque biome (sauf le Kiln et le sommet) tire au sort **une arène de duel** ou **une tour rocheuse**.
+
+**Tour rocheuse** (halo doré) : des rochers du biome empilés et une ligne de pitons pour grimper vite. Au sommet, 3 ou 4 valises dorées remplies d'**objets rares** (jusqu'à 2 par valise). Ça vaut le détour… et le risque : la tour n'est pas une zone de trêve.
+
+**Arène de duel** (halo rouge) :
+- Y aller rapporte un petit en-cas, duel ou pas.
+- Dans l'arène, **B** permet de défier un adversaire, même loin. Il accepte avec **Y** ou refuse avec **N**.
+- S'il accepte, **tout le monde est amené à l'arène** : les deux duellistes dans le cercle, les autres autour. La course est en pause (jauges et brume figées), et chacun revient à sa place à la fin.
+- Pistolet de duel, **premier à 3 frags**. Après chaque frag : petite chute, retour aux plots, 3-2-1, et ça repart.
+- Le gagnant repart avec un **objet rare** tiré au sort, le perdant avec une sucette.
 
 ### Économie et social
 - **Points** gagnés aux feux de camp, avec les reliques, les missions secrètes et le fair-play.
@@ -51,6 +69,10 @@ Les feux de camp sont des **zones de trêve** : aucune attaque à moins de 15 m.
 - **Vote** à chaque feu : le danger montant (brume ou lave) monte plus vite, ou se fige.
 - **Modificateurs de biome** tirés au sort : tempête, silence, brouillard, gravité molle, fièvre de l'or, pièges en promo.
 - **Chronique de fin de partie** (**F7**) : trahisons, sauvetages, plus grosse chute, dettes non rendues.
+
+### Mort
+- La mort renvoie au feu suivant, quand il s'allume. Un joueur mort ne regarde que ses coéquipiers, tant que l'un d'eux est debout ; si toute son équipe est tombée, il peut regarder les adversaires.
+- **Pas de game over** : si les quatre joueurs tombent, tout le monde se relève au dernier feu allumé et recommence le biome, avec −2 pts chacun.
 
 ### Voix
 - **Coéquipiers :** vous vous entendez toujours, à toute distance. Option pour couper si vous êtes sur Discord.
@@ -63,7 +85,7 @@ Les feux de camp sont des **zones de trêve** : aucune attaque à moins de 15 m.
 
 ## Installation
 
-**Tous les joueurs doivent avoir le mod, dans la même version.** L'hôte est prévenu si quelqu'un ne l'a pas.
+**Tous les joueurs doivent avoir le mod, dans la même version.** Un joueur qui n'a pas le mod, ou pas la même version, est refusé à l'entrée de la partie, avec un message qui donne les deux versions. Le numéro de version s'affiche en bas à droite de l'écran.
 
 ### Le plus simple : l'installeur
 1. Télécharge `PeakVersus-Setup.exe` depuis les [Releases](../../releases).

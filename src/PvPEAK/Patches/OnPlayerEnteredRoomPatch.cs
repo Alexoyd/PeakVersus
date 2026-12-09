@@ -21,27 +21,7 @@ public class OnPlayerEnteredRoomPatch
         Plugin.Logger.LogInfo("Player Joined");
         if (PhotonNetwork.IsMasterClient && Plugin.ItsPvPEAK)
         {
-            __instance.StartCoroutine(WarnIfNotPvPEAK(newPlayer, __instance));
-        }
-    }
-
-    static IEnumerator WarnIfNotPvPEAK(Photon.Realtime.Player newPlayer, PlayerConnectionLog log)
-    {
-        Plugin.Logger.LogInfo("Starting kick player");
-        // Wait for the specified number of seconds
-        yield return new WaitForSeconds(3);
-        
-        string version = Plugin.player_mapping[newPlayer.UserId].GetComponent<Networking>().PvPEAKVersion;
-        if (version != Plugin.Version)
-        {
-            Plugin.Logger.LogInfo("Starting warn player");
-            if (version == null)
-            {
-                log.AddMessage($"{log.GetColorTag(log.leftColor)} Player {log.GetColorTag(log.userColor)} {newPlayer.NickName} {log.GetColorTag(log.leftColor)} n'a pas PEAK Versus installé ! Behavior will be undefined, things will break.");
-            } else
-            {
-                log.AddMessage($"{log.GetColorTag(log.leftColor)} Player {log.GetColorTag(log.userColor)} {newPlayer.NickName} {log.GetColorTag(log.leftColor)} utilise une autre version de PEAK Versus. Your version: {Plugin.Version}; Their version: {version}. Behavior will be undefined, things may break.");
-            }   
+            __instance.StartCoroutine(Versus.VersusVersionGate.CheckJoiningPlayer(newPlayer, __instance));
         }
     }
 
@@ -54,6 +34,7 @@ public class OnPlayerEnteredRoomPatch
         if (PhotonNetwork.IsMasterClient && __instance.view.IsMine)
         {
             networking.view.RPC("SetItsPvPEAK_RPC", RpcTarget.AllBuffered, Plugin.ItsPvPEAK);
+            Versus.VersusVersionGate.PublishHostVersion();
         }
         else if (!PhotonNetwork.IsMasterClient && __instance.view.IsMine)
         {

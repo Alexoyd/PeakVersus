@@ -97,7 +97,7 @@ public class VersusPatches
     static bool CanUsePrimaryPrefix(Item __instance, ref bool __result)
     {
         VersusItemKind kind = VersusItems.GetKind(__instance);
-        if (VersusItems.HasNoVanillaUse(kind))
+        if (VersusItems.HasNoVanillaUse(kind) || VersusDuelLocal.BlocksItemUse(__instance) || GluedHolder(__instance))
         {
             __result = false;
             return false;
@@ -105,12 +105,14 @@ public class VersusPatches
         return true;
     }
 
+    static bool GluedHolder(Item item) => VersusPrank.LocalGlued && item.holderCharacter != null && item.holderCharacter.IsLocal;
+
     [HarmonyPatch(typeof(Item), nameof(Item.CanUseSecondary))]
     [HarmonyPrefix]
     static bool CanUseSecondaryPrefix(Item __instance, ref bool __result)
     {
         VersusItemKind kind = VersusItems.GetKind(__instance);
-        if (VersusItems.HasNoVanillaUse(kind))
+        if (VersusItems.HasNoVanillaUse(kind) || VersusDuelLocal.BlocksItemUse(__instance) || GluedHolder(__instance))
         {
             __result = false;
             return false;
@@ -265,7 +267,7 @@ public class VersusPatches
 
     [HarmonyPatch(typeof(OrbFogHandler), "Move")]
     [HarmonyPrefix]
-    static bool FogMovePrefix() => !(VersusGame.Active && VersusGame.State.hazardMode == HazardMode.Paused);
+    static bool FogMovePrefix() => !(VersusGame.Active && (VersusGame.State.hazardMode == HazardMode.Paused || VersusGame.DuelRunning));
 
     [HarmonyPatch(typeof(OrbFogHandler), "Move")]
     [HarmonyPostfix]
@@ -279,7 +281,7 @@ public class VersusPatches
 
     [HarmonyPatch(typeof(OrbFogHandler), "WaitToMove")]
     [HarmonyPrefix]
-    static bool FogWaitPrefix() => !(VersusGame.Active && VersusGame.State.hazardMode == HazardMode.Paused);
+    static bool FogWaitPrefix() => !(VersusGame.Active && (VersusGame.State.hazardMode == HazardMode.Paused || VersusGame.DuelRunning));
 
     [HarmonyPatch(typeof(LavaRising), "Update")]
     [HarmonyPrefix]
@@ -307,5 +309,111 @@ public class VersusPatches
         {
             VersusGame.MasterEndGame();
         }
+    }
+}
+
+public class VersusRelicPatches
+{
+    [HarmonyPatch(typeof(MapHandler), "ActivateCurrentSegment")]
+    [HarmonyPostfix]
+    static void ActivateCurrentSegmentPostfix(MapHandler __instance) => VersusGame.OnSegmentActivated(__instance.currentSegment);
+}
+
+// A duel pauses the race: gauges frozen for everyone, the duelists only hold their gun.
+public class VersusDuelPatches
+{
+    [HarmonyPatch(typeof(CharacterAfflictions), nameof(CharacterAfflictions.AddStatus))]
+    [HarmonyPrefix]
+    [HarmonyPriority(Priority.First)]
+    static bool AddStatusPrefix(ref bool __result)
+    {
+        if (!VersusGame.Active || !VersusGame.DuelRunning) { return true; }
+        __result = false;
+        return false;
+    }
+
+    [HarmonyPatch(typeof(CharacterItems), nameof(CharacterItems.EquipSlot))]
+    [HarmonyPrefix]
+    static bool EquipSlotPrefix(CharacterItems __instance, Optionable<byte> slotID)
+    {
+        return !VersusDuelLocal.BlocksEquip(__instance.character, slotID);
+    }
+}
+
+// Tower suitcases hold rare items, whatever the game would normally put in them. Runs on the host, which
+// spawns the content when a suitcase is opened.
+public class VersusTowerPatches
+{
+    [HarmonyPatch(typeof(Spawner), "GetObjectsToSpawn")]
+    [HarmonyPostfix]
+    static void GetObjectsToSpawnPostfix(Spawner __instance, int spawnCount, ref System.Collections.Generic.List<GameObject> __result)
+    {
+        if (!VersusGame.Active || !VersusGame.IsMaster || !(__instance is Luggage)) { return; }
+        PhotonView view = __instance.GetComponent<PhotonView>();
+        if (view == null || !VersusGame.IsTowerSuitcase(view.ViewID)) { return; }
+        __result = VersusGame.TowerLoot(spawnCount);
+        Plugin.Logger.LogInfo($"Tower suitcase opened: {string.Join(", ", __result.Where(o => o != null).Select(o => o.name))}");
+    }
+
+    [HarmonyPatch(typeof(Spawner), nameof(Spawner.SpawnItems))]
+    [HarmonyPostfix]
+    static void SpawnItemsPostfix(Spawner __instance, System.Collections.Generic.List<Transform> spawnSpots)
+    {
+        if (!VersusGame.Active || !VersusGame.IsMaster || !(__instance is Luggage) || spawnSpots.Count == 0) { return; }
+        PhotonView view = __instance.GetComponent<PhotonView>();
+        if (view == null || !VersusGame.IsTowerSuitcase(view.ViewID)) { return; }
+        if (Random.value < VersusGame.PathGuideChance && SpawnTagged(VersusItemKind.PathGuide, spawnSpots[0], 0.4f))
+        {
+            VersusGame.Announce("Une lueur étrange sort d'une valise de la tour…", 4f);
+        }
+        if (Random.value < VersusGame.PrankGunChanceInSuitcase && SpawnTagged(VersusItemKind.PrankGun, spawnSpots[0], 0.7f))
+        {
+            VersusGame.Announce("Un pistolet farceur dans une valise de la tour !", 4f);
+        }
+    }
+
+    // A Versus item spawned in the world like the game's own loot, then tagged.
+    static bool SpawnTagged(VersusItemKind kind, Transform spot, float lift)
+    {
+        if (!VersusItems.TryGetBaseItem(kind, out ushort itemID)) { return false; }
+        Item prefab = Zorro.Core.SingletonAsset<ItemDatabase>.Instance.itemLookup[itemID];
+        GameObject spawned = PhotonNetwork.InstantiateItemRoom(prefab.name, spot.position + Vector3.up * lift, spot.rotation);
+        Item? item = spawned != null ? spawned.GetComponent<Item>() : null;
+        if (item == null) { return false; }
+        item.photonView.RPC("SetItemInstanceDataRPC", RpcTarget.All, VersusItems.CreateData(kind));
+        Plugin.Logger.LogInfo($"Tower suitcase: {kind} spawned");
+        return true;
+    }
+}
+
+// Holding a teammate at the end of a rope weighs what carrying them on one's back weighs.
+public class VersusTetherPatches
+{
+    [HarmonyPatch(typeof(CharacterAfflictions), nameof(CharacterAfflictions.UpdateWeight))]
+    [HarmonyPostfix]
+    static void UpdateWeightPostfix(CharacterAfflictions __instance)
+    {
+        if (!VersusTether.LocalBelaying || __instance.character == null || !__instance.character.IsLocal) { return; }
+        float weight = __instance.GetCurrentStatus(CharacterAfflictions.STATUSTYPE.Weight);
+        __instance.SetStatus(CharacterAfflictions.STATUSTYPE.Weight, weight + VersusTether.PartnerWeight);
+    }
+}
+
+// The Œil du guide is built on the pirate compass, whose needle hunts suitcases: on the guide it points to the
+// next campfire instead.
+public class VersusGuideCompassPatches
+{
+    [HarmonyPatch(typeof(CompassPointer), "UpdateHeadingPirate")]
+    [HarmonyPrefix]
+    static bool UpdateHeadingPiratePrefix(CompassPointer __instance)
+    {
+        Item item = __instance.GetComponentInParent<Item>();
+        if (item == null || VersusItems.GetKind(item) != VersusItemKind.PathGuide) { return true; }
+        Campfire? fire = VersusLocal.NextCampfire();
+        if (fire == null) { return true; }
+        Vector3 toFire = fire.transform.position - __instance.transform.position;
+        toFire.y = 0f;
+        if (toFire.sqrMagnitude > 0.01f) { __instance.heading = toFire.normalized; }
+        return false;
     }
 }

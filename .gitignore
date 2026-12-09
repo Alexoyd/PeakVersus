@@ -227,3 +227,9 @@ artifacts/**/*.zip
 artifacts/**
 Config.Build.user.props
 deploy/
+
+# Python caches of tools/
+__pycache__/
+
+# The prank pistol model is a source asset, not a build output
+!src/PvPEAK/Assets/pistol.obj

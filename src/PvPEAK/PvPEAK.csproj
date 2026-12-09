@@ -8,11 +8,18 @@
     <!-- This is the display name of your mod. Example: BepInEx Template -->
     <AssemblyTitle>PEAK Versus</AssemblyTitle>
     <!-- This is the version number of your mod. -->
-    <Version>0.1.4</Version>
+    <Version>0.1.5</Version>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="HarmonyX" Version="2.9.0" />
+  </ItemGroup>
+
+  <!-- The Pistolet farceur model and its texture (TripoSG + Qwen, see tools/pistol_paint.py and pistol_texture.py), loaded at runtime. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Assets/pistol.obj" LogicalName="PeakVersus.pistol.obj" />
+    <EmbeddedResource Include="Assets/pistol.mtl" LogicalName="PeakVersus.pistol.mtl" />
+    <EmbeddedResource Include="Assets/pistol.png" LogicalName="PeakVersus.pistol.png" />
   </ItemGroup>
 
   <ItemGroup>

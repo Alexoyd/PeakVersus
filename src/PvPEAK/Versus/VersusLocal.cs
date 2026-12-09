@@ -86,6 +86,9 @@ public class VersusLocal : MonoBehaviour
         DontDestroyOnLoad(go);
         Instance = go.AddComponent<VersusLocal>();
         go.AddComponent<VersusHud>();
+        go.AddComponent<VersusArenaFx>();
+        go.AddComponent<VersusTether>();
+        go.AddComponent<VersusPrank>();
     }
 
     public static void ResetLocal()
@@ -102,14 +105,17 @@ public class VersusLocal : MonoBehaviour
         Instance.mission = null;
         Instance.missionDone = false;
         Instance.incenseProgress = 0f;
+        Instance.EndVisit();
+        VersusDuelLocal.Reset();
     }
 
     // False while the options window is waiting for a new key, so that key doesn't also act.
     static bool keysLive;
 
-    static bool KeyPressed(string keyName) => keysLive && VersusControls.Pressed(keyName);
+    public static bool KeyPressed(string keyName) => keysLive && VersusControls.Pressed(keyName);
 
-    public static bool InTruce(Vector3 position) => StartTruceLeft > 0f || NearCampfire(position);
+    // The duel arena and the ring of spectators around it are a truce zone too.
+    public static bool InTruce(Vector3 position) => StartTruceLeft > 0f || NearCampfire(position) || VersusGame.InArena(position, 14f);
 
     public static bool NearCampfire(Vector3 position) => Utility.DistanceToCampfire(position, out Campfire _) <= VersusGame.TruceRadius;
 
@@ -193,6 +199,8 @@ public class VersusLocal : MonoBehaviour
             nextMasterTick = Time.time + 1f;
             VersusGame.MasterTick();
         }
+        VersusGame.MasterDuelUpdate();
+        VersusDuelLocal.Update(me);
 
         // The host only sends its state when something changes: players who joined after the host set
         // the options would keep the defaults, so keep asking until the state has arrived.
@@ -207,7 +215,7 @@ public class VersusLocal : MonoBehaviour
 
         if (KeyPressed(Plugin.ConfigurationHandler.ShopKey)) { VersusHud.ToggleShop(); }
 
-        if (me.data.dead) { incenseProgress = 0f; WaitingAtFire = false; return; }
+        if (me.data.dead) { incenseProgress = 0f; WaitingAtFire = false; EndVisit(); return; }
 
         if (KeyPressed(Plugin.ConfigurationHandler.PushKey)) { TryPush(me); }
         if (KeyPressed(Plugin.ConfigurationHandler.AnkleKey)) { TryAnkleGrab(me); }
@@ -216,6 +224,7 @@ public class VersusLocal : MonoBehaviour
         UpdateAnkleReaction(me);
         UpdateTempSlot(me);
         UpdateHeldItem(me);
+        UpdateVisit(me);
         UpdateSabotagedRope(me);
         UpdateDefectivePiton(me);
         UpdateArrivals(me);
@@ -413,6 +422,18 @@ public class VersusLocal : MonoBehaviour
             case VersusItemKind.CampfireTrap:
                 if (me.input.usePrimaryWasPressed) { ArmTrap(me); }
                 break;
+            case VersusItemKind.PrankGun:
+                if (me.input.usePrimaryWasPressed && me.data.currentItem != null) { VersusPrank.Fire(me, me.data.currentItem); }
+                break;
+            case VersusItemKind.PathGuide:
+                if (me.input.usePrimaryWasPressed) { VersusPathGuide.Use(me); }
+                break;
+            case VersusItemKind.DuelGun:
+                if (me.input.usePrimaryWasPressed && me.data.currentItem != null) { VersusDuelLocal.Fire(me, me.data.currentItem); }
+                break;
+            case VersusItemKind.Shortcut:
+                if (me.input.usePrimaryWasPressed) { UseShortcut(me); }
+                break;
             case VersusItemKind.Magnifier:
                 ScanWithMagnifier(me);
                 break;
@@ -544,6 +565,11 @@ public class VersusLocal : MonoBehaviour
 
     void ArmTrap(Character me)
     {
+        if (Visiting)
+        {
+            VersusHud.Toast("Pas le temps de piéger quoi que ce soit, tu n'es que de passage", 2f);
+            return;
+        }
         Campfire? nearest = Plugin.CampfireList.Where(IsCampfireUsable).OrderBy(c => Vector3.Distance(c.transform.position, me.Center)).FirstOrDefault();
         if (nearest == null)
         {
@@ -592,6 +618,115 @@ public class VersusLocal : MonoBehaviour
             if (distance <= 80f) { magnifierLines.Add($"Feu piégé à {distance:0} m : « {VersusGame.TrapName(trap.type)} »{(trap.team == myTeam ? " (ton piège)" : "")}"); }
         }
         if (magnifierLines.Count == 0) { magnifierLines.Add("Rien de suspect à proximité"); }
+    }
+
+    // ---------- shortcut: a round trip to the next campfire ----------
+
+    // Teleports to the next unlit campfire, lets the player believe it for a few seconds, then sends them back.
+    // While there, nothing counts: no arrival, no relic deposit, no shop, no trap. If the fire gets lit
+    // meanwhile, the map moves on to the next segment and the way back is gone: the player stays.
+    const float VisitSeconds = 5f;
+    Vector3 visitReturn;
+    float visitReturnAt = -1f;
+    float visitLockUntil = -1f;
+    Campfire? visitCampfire;
+    Campfire? returningFrom;
+
+    public static bool Visiting => Instance != null && (Instance.visitReturnAt > 0f || Time.time < Instance.visitLockUntil);
+
+    // Where to bring the player back after a duel: here if standing, the start of a shortcut trip in progress,
+    // otherwise the last place they stood (never back onto a wall mid-climb).
+    public static Vector3 SafeReturnPosition(Character me)
+    {
+        if (Instance != null && Instance.visitReturnAt > 0f)
+        {
+            Vector3 start = Instance.visitReturn;
+            Instance.EndVisit();
+            return start;
+        }
+        if (me.data.isGrounded) { return me.Center + Vector3.up * 0.5f; }
+        return lastGroundPosition.TryGetValue(me, out Vector3 ground) ? ground + Vector3.up * 0.5f : me.Center;
+    }
+
+    void EndVisit()
+    {
+        visitReturnAt = -1f;
+        visitCampfire = null;
+        returningFrom = null;
+        visitLockUntil = -1f;
+    }
+
+    internal static Campfire? NextCampfire()
+    {
+        return Plugin.CampfireList
+            .Where(c => IsCampfireUsable(c) && c.gameObject.activeInHierarchy && c.state == Campfire.FireState.Off)
+            .OrderBy(c => (int)c.advanceToSegment)
+            .FirstOrDefault();
+    }
+
+    static Vector3 SpotNear(Campfire campfire)
+    {
+        Vector3 fire = campfire.transform.position;
+        Vector2 around = Random.insideUnitCircle.normalized * 3f;
+        RaycastHit hit = HelperFunctions.GetGroundPosRaycast(fire + new Vector3(around.x, 6f, around.y), HelperFunctions.LayerType.TerrainMap);
+        // Off the ledge or no ground found: land right by the fire instead.
+        if (hit.transform == null || Mathf.Abs(hit.point.y - fire.y) > 4f) { return fire + Vector3.up * 2f; }
+        return hit.point + Vector3.up * 1.5f;
+    }
+
+    void UseShortcut(Character me)
+    {
+        if (Visiting) { return; }
+        if (VersusGame.DuelRunning)
+        {
+            VersusHud.Toast("Pas de raccourci pendant un duel", 2f);
+            return;
+        }
+        if (!me.data.isGrounded)
+        {
+            VersusHud.Toast("Garde les pieds sur terre pour utiliser le raccourci", 2f);
+            return;
+        }
+        Campfire? target = NextCampfire();
+        if (target == null)
+        {
+            VersusHud.Toast("Plus aucun feu de camp devant toi", 2f);
+            return;
+        }
+        visitReturn = me.Center + Vector3.up * 0.5f;
+        visitCampfire = target;
+        visitReturnAt = Time.time + VisitSeconds;
+        VersusItems.ConsumeHeld(me, useCharges: false);
+        // Since PEAK 3.1 only the host may warp a player.
+        VersusNet.ToMaster(nameof(VersusNet.RPC_RequestWarp), me.photonView.ViewID, SpotNear(target));
+        VersusHud.Toast("Enfin au feu de camp ! Tu l'as bien mérité…", VisitSeconds);
+        VersusNet.ToMaster(nameof(VersusNet.RPC_Note), $"{VersusGame.State.NameOf(VersusGame.LocalUser)} a pris un raccourci pour le feu de camp");
+    }
+
+    void UpdateVisit(Character me)
+    {
+        // Lit while the warp back was on its way: the old segment is about to vanish, so back to the fire.
+        if (returningFrom != null && Time.time < visitLockUntil && returningFrom.state != Campfire.FireState.Off)
+        {
+            Campfire fire = returningFrom;
+            EndVisit();
+            VersusNet.ToMaster(nameof(VersusNet.RPC_RequestWarp), me.photonView.ViewID, SpotNear(fire));
+            VersusHud.Toast("Le feu vient de s'allumer : retour express au feu de camp !", 5f);
+            return;
+        }
+        if (visitReturnAt < 0f || Time.time < visitReturnAt) { return; }
+        Campfire? campfire = visitCampfire;
+        EndVisit();
+        if (campfire != null && campfire.state != Campfire.FireState.Off)
+        {
+            VersusHud.Toast("Le feu s'est allumé pendant ta visite : tu restes ici, petit veinard !", 5f);
+            return;
+        }
+        // Arrival and relic checks stay off until the warp back has landed.
+        returningFrom = campfire;
+        visitLockUntil = Time.time + 3f;
+        VersusNet.ToMaster(nameof(VersusNet.RPC_RequestWarp), me.photonView.ViewID, visitReturn);
+        VersusHud.Toast("…ou pas. C'était un aller-retour. Bonne grimpette !", 5f);
     }
 
     // ---------- sabotaged ropes and defective pitons ----------
@@ -676,7 +811,7 @@ public class VersusLocal : MonoBehaviour
 
     void UpdateArrivals(Character me)
     {
-        if (Time.time < nextArrivalCheck) { return; }
+        if (Time.time < nextArrivalCheck || Visiting) { return; }
         nextArrivalCheck = Time.time + 0.5f;
         foreach (Campfire campfire in Plugin.CampfireList)
         {
@@ -703,6 +838,7 @@ public class VersusLocal : MonoBehaviour
     {
         if (Time.time < nextFireWaitTick) { return; }
         nextFireWaitTick = Time.time + 2f;
+        if (Visiting) { WaitingAtFire = false; return; }
         WaitingAtFire = Plugin.CampfireList.Any(c => IsCampfireUsable(c) && c.state == Campfire.FireState.Off
             && Vector3.Distance(c.transform.position, me.Center) <= c.moraleBoostRadius);
         // A frozen fire trap keeps working: no hunger protection from fires until it ends.
@@ -768,7 +904,7 @@ public class VersusLocal : MonoBehaviour
 
     void UpdateRelicDeposit(Character me)
     {
-        if (Time.time < nextRelicCheck) { return; }
+        if (Time.time < nextRelicCheck || Visiting) { return; }
         nextRelicCheck = Time.time + 0.5f;
         if (!NearCampfire(me.Center) || me.player == null) { return; }
         int count = 0;

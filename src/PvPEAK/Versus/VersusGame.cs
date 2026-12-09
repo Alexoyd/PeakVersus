@@ -18,6 +18,8 @@ public enum VersusProduct
     Incense = 6,
     ReserveCampfire = 7,
     ExtraVote = 8,
+    Shortcut = 9,
+    PrankGun = 10,
 }
 
 public static partial class VersusGame
@@ -89,6 +91,14 @@ public static partial class VersusGame
             if (previous.wallets.Count > 0) { State.chronicle.Add("Scores repris de la partie précédente"); }
         }
         lastHelp.Clear();
+        lastShotAt.Clear();
+        pendingGifts.Clear();
+        pendingVersusGifts.Clear();
+        towerSuitcases.Clear();
+        wipePending = false;
+        lastWipeAt = -100f;
+        ResetPrankGun();
+        ResetRelicSpawns();
         Synced = false;
     }
 
@@ -200,7 +210,6 @@ public static partial class VersusGame
             State.modifier = RollModifier();
             Announce($"Nouveau biome — {ModifierName(State.modifier)}", 8f);
             OpenHazardVote(campfire);
-            SpawnRelicsAfter(campfire);
         }
 
         if (alive)
@@ -296,7 +305,15 @@ public static partial class VersusGame
     public static void MasterTick()
     {
         if (!IsMaster) { return; }
+        TrySpawnPendingRelics();
+        CheckTowerEmptied();
+        CheckTethers();
         bool changed = State.effects.RemoveAll(e => Now - e.start >= TrapMaxSeconds) > 0;
+        if (State.gluedUntil.Count > 0 && State.gluedUntil.Values.All(until => Now >= until))
+        {
+            State.gluedUntil.Clear();
+            changed = true;
+        }
         if (State.voteCampfire >= 0 && Now >= State.voteDeadline)
         {
             CloseHazardVote();
@@ -360,7 +377,7 @@ public static partial class VersusGame
         AddPoints(attacker, -lost);
         State.fairPlayThisBiome[attacker] = 0;
         State.perjuredUntilArrival[attacker] = Now;
-        string how = kind == 1 ? "en le tirant par la cheville" : "en le poussant";
+        string how = kind == 1 ? "en le tirant par la cheville" : kind == 2 ? "en lui tirant dessus" : "en le poussant";
         Announce($"TRAHISON ! {attackerName} a trahi {targetName} {how}", 8f);
         State.chronicle.Add($"TRAHISON : {attackerName} a trahi {targetName} {how}");
         Broadcast();
@@ -394,6 +411,8 @@ public static partial class VersusGame
         VersusProduct.Incense => 10,
         VersusProduct.ReserveCampfire => 3,
         VersusProduct.ExtraVote => 3,
+        VersusProduct.Shortcut => 1,
+        VersusProduct.PrankGun => 4,
         _ => 99,
     };
 
@@ -410,6 +429,8 @@ public static partial class VersusGame
         VersusProduct.Incense => "Encens du retour",
         VersusProduct.ReserveCampfire => "Réserver le feu (soin pour toute l'équipe)",
         VersusProduct.ExtraVote => "Vote supplémentaire",
+        VersusProduct.Shortcut => "Raccourci (téléporte au prochain feu)",
+        VersusProduct.PrankGun => "Pistolet farceur (3 tirs : bouchon ou glu)",
         _ => "?",
     };
 
@@ -461,6 +482,8 @@ public static partial class VersusGame
                     VersusProduct.Scissors => VersusItemKind.Scissors,
                     VersusProduct.DefectivePiton => VersusItemKind.DefectivePiton,
                     VersusProduct.CampfireTrap => VersusItemKind.CampfireTrap,
+                    VersusProduct.Shortcut => VersusItemKind.Shortcut,
+                    VersusProduct.PrankGun => VersusItemKind.PrankGun,
                     _ => VersusItemKind.Incense,
                 };
                 if (!MasterGiveVersusItem(user, kind, refund: 0))

@@ -1,5 +1,21 @@
 # Changelog
 
+PEAK Versus (prochaine version)
+========
+	- Nouvel objet en boutique : le Raccourci (1 pt), qui téléporte au prochain feu de camp. Essayez-le
+	- Pistolet farceur (boutique, 4 pts, ou valises de la tour) : 3 tirs, chacun à pile ou face entre un bouchon (une poussée à distance) et de la glu (5 s collé, le temps de doubler ou de fouiller le sac). Ne blesse jamais. Modèle 3D et texture faits pour le mod (bois, cordes, bouchon)
+	- Plus de game over : si les quatre joueurs tombent, tout le monde se relève au dernier feu allumé pour recommencer le biome, avec −2 pts par joueur
+	- Un joueur mort ne regarde que ses coéquipiers tant que l'un d'eux est debout (fini l'espionnage des adversaires en fantôme). Si toute son équipe est tombée, il peut regarder les adversaires
+	- Œil du guide, objet très rare (valises de la tour, victoire en duel) : 5 secondes d'écran assombri avec le début du chemin le plus simple vers le prochain feu en lumière. 3 utilisations
+	- Corde d'encordement : corde en main, [H] près d'un coéquipier pour vous attacher (environ 13 m). Celui qui tombe est retenu par l'autre, qui porte son poids (comme un joueur sur le dos) et paie en endurance selon sa position : peu sur une plateforme, énormément sur une paroi (environ 5 s de barre en grimpant avec son coéquipier pendu). Il peut le hisser. À court d'endurance, il est entraîné. [H] à nouveau pour se détacher et récupérer la corde
+	- Événement de biome : chaque biome tire au sort une arène de duel ou une tour rocheuse
+	- Tour rocheuse : des rochers du biome empilés hors du chemin, avec un halo doré, une ligne de pitons pour grimper vite et, au sommet, 3 ou 4 valises dorées remplies d'objets rares (jusqu'à 2 par valise). Pas de trêve : on peut s'y faire pousser
+	- Arène de duel : quand le biome la tire, signalée par un halo rouge. Dans l'arène, on défie un adversaire (même loin) : s'il accepte, tout le monde est amené à l'arène et la course est en pause (jauges et brume figées). Premier à 3 frags au pistolet de duel, manches avec retour aux plots et compte à rebours. Le gagnant repart avec un objet rare, le perdant avec une sucette, puis chacun revient à sa place. Un en-cas récompense le détour
+	- Nouvelles touches réglables : accepter (Y) et refuser (N) un duel
+	- Reliques réparées : seules celles du premier biome apparaissaient. Les suivantes étaient placées avant que le jeu ne charge le biome, et ne trouvaient aucun sol. Elles sont maintenant posées quelques secondes après l'allumage du feu
+	- Numéro de version de PEAK Versus affiché en bas à droite de l'écran, et à côté de chaque joueur dans la liste des équipes de l'hôte
+	- Contrôle de version : l'hôte refuse un joueur qui n'a pas le mod ou pas la même version. Un joueur qui rejoint un hôte d'une autre version repart de lui-même. Les deux voient un message avec les versions en cause
+
 PEAK Versus 0.1.4
 ========
 	- Scoutmaster réparé (bug hérité de PvPEAK) : il plantait à chaque recherche de cible et ne chassait jamais personne. Comme dans PEAK, il s'en prend maintenant à un joueur parti très loin devant son coéquipier, et laisse tranquille une équipe dont il ne reste qu'un joueur debout

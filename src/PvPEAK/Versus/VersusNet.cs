@@ -136,6 +136,34 @@ public class VersusNet : MonoBehaviourPun
     [PunRPC] public void RPC_SpawnFirstRelics(Vector3 spawn) { if (VersusGame.IsMaster) { VersusGame.SpawnRelicsForFirstBiome(spawn); } }
     [PunRPC] public void RPC_SetOptions(string json, PhotonMessageInfo info) { if (FromHost(info)) { VersusGame.MasterSetOptions(JsonConvert.DeserializeObject<VersusOptions>(json) ?? new VersusOptions()); } }
 
+    // ---------- pistolet farceur ----------
+
+    [PunRPC] public void RPC_PrankShot(string gun, int targetViewID, Vector3 origin, Vector3 hit, PhotonMessageInfo info) { if (info.Sender != null) { VersusGame.MasterPrankShot(info.Sender.UserId, gun, targetViewID, origin, hit); } }
+    [PunRPC] public void RPC_PrankHit(int effect, Vector3 direction, string shooter, PhotonMessageInfo info) { if (FromHost(info)) { VersusPrank.OnHit((PrankEffect)effect, direction, shooter); } }
+    [PunRPC] public void RPC_PrankGunEmpty(string gun, PhotonMessageInfo info) { if (FromHost(info)) { VersusPrank.OnGunEmpty(gun); } }
+
+    // ---------- rope tether ----------
+
+    [PunRPC] public void RPC_TieRope(string partner, PhotonMessageInfo info) { if (info.Sender != null) { VersusGame.MasterTie(info.Sender.UserId, partner); } }
+    [PunRPC] public void RPC_UntieRope(PhotonMessageInfo info) { if (info.Sender != null) { VersusGame.MasterUntie(info.Sender.UserId); } }
+
+    // ---------- duel arena ----------
+
+    // The sender is always taken from Photon, never from an argument.
+    [PunRPC] public void RPC_ArenaReached(PhotonMessageInfo info) { if (info.Sender != null) { VersusGame.MasterArenaReached(info.Sender.UserId); } }
+    [PunRPC] public void RPC_DuelChallenge(string target, PhotonMessageInfo info) { if (info.Sender != null) { VersusGame.MasterChallenge(info.Sender.UserId, target); } }
+    [PunRPC] public void RPC_DuelAnswer(bool accept, PhotonMessageInfo info) { if (info.Sender != null) { VersusGame.MasterDuelAnswer(info.Sender.UserId, accept); } }
+    [PunRPC] public void RPC_DuelShot(int targetViewID, Vector3 origin, Vector3 hit, PhotonMessageInfo info) { if (info.Sender != null) { VersusGame.MasterDuelShot(info.Sender.UserId, targetViewID, origin, hit); } }
+    // Visual only: the tracer of a shot, drawn on every machine.
+    [PunRPC] public void RPC_DuelShotFx(Vector3 origin, Vector3 end) => VersusArenaFx.Tracer(origin, end);
+    [PunRPC] public void RPC_DuelKnockdown(Vector3 direction, PhotonMessageInfo info) { if (FromHost(info)) { VersusDuelLocal.OnKnockdown(direction); } }
+    [PunRPC] public void RPC_GodPlaceArena(Vector3 position, PhotonMessageInfo info) { if (FromHost(info)) { VersusGame.MasterPlaceArenaAt(position); } }
+    [PunRPC] public void RPC_GodPlaceTower(Vector3 position, Vector3 forward, PhotonMessageInfo info) { if (FromHost(info)) { VersusGame.MasterPlaceTowerAt(position, forward); } }
+    [PunRPC] public void RPC_GodEndDuel(string winner, PhotonMessageInfo info) { if (FromHost(info)) { VersusGame.MasterGodEndDuel(winner); } }
+
+    // Sent by the host just before kicking a player with another mod version.
+    [PunRPC] public void RPC_VersionRejected(string hostVersion, PhotonMessageInfo info) { if (FromHost(info)) { VersusVersionGate.SetRejected(hostVersion); } }
+
     static bool FromHost(PhotonMessageInfo info) => info.Sender != null && info.Sender.IsMasterClient;
 
     // Only the host may send WarpPlayerRPC (PEAK 3.1+). A player may only ask to warp their own character.
