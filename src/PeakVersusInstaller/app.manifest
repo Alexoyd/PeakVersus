@@ -1,12 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
-  <assemblyIdentity version="1.0.0.0" name="PeakVersus.Setup"/>
+  <assemblyIdentity version="2.0.0.0" name="PeakVersus.Launcher"/>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
-        <!-- PEAK usually lives in Program Files, which needs admin rights to write into. -->
-        <requestedExecutionLevel level="requireAdministrator" uiAccess="false" />
+        <!-- Steam lets users write into its game folders: no admin prompt each time. The launcher asks for
+             admin rights only when Windows refuses a write (PEAK installed in a protected folder). -->
+        <requestedExecutionLevel level="asInvoker" uiAccess="false" />
       </requestedPrivileges>
     </security>
   </trustInfo>
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true</dpiAware>
+    </windowsSettings>
+  </application>
 </assembly>

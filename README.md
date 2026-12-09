@@ -87,12 +87,12 @@ Chaque biome (sauf le Kiln et le sommet) tire au sort **une arène de duel** ou 
 
 **Tous les joueurs doivent avoir le mod, dans la même version.** Un joueur qui n'a pas le mod, ou pas la même version, est refusé à l'entrée de la partie, avec un message qui donne les deux versions. Le numéro de version s'affiche en bas à droite de l'écran.
 
-### Le plus simple : l'installeur
-1. Télécharge `PeakVersus-Setup.exe` depuis les [Releases](../../releases).
+### Le plus simple : le lanceur
+1. Télécharge `PeakVersus-Launcher.exe` depuis les [Releases](../../releases), une seule fois.
 2. Lance-le. Windows affichera « Windows a protégé votre ordinateur » : clique sur **Informations complémentaires**, puis **Exécuter quand même**. L'exe n'est pas signé, et son code est dans [`src/PeakVersusInstaller`](src/PeakVersusInstaller).
-3. Choisis **1. Installer**. Il trouve PEAK tout seul, installe BepInEx puis le mod.
+3. Il trouve PEAK tout seul, installe BepInEx puis le mod, et pose une icône **PEAK Versus** sur le bureau.
 
-Le même installeur sert à mettre à jour, à jouer sans mods ou à désinstaller.
+Ensuite, passe toujours par cette icône. À chaque ouverture, le lanceur se met à jour lui-même et regarde si le mod a une nouvelle version : le gros bouton devient alors **METTRE À JOUR** (seuls les fichiers qui ont changé sont téléchargés), puis redevient **JOUER**, qui lance PEAK par Steam. Il sert aussi à couper les mods, à ajouter des modules (le biome Thunderfen) ou à désinstaller.
 
 ### Avec un gestionnaire de mods
 Avec [Gale](https://github.com/Kesomannen/gale) ou r2modman : installe **BepInExPack PEAK**, puis place `com.github.Alexoyd.PeakVersus.dll` dans `BepInEx/plugins/`.
@@ -122,10 +122,12 @@ Prérequis : .NET SDK 8 ou plus récent, et PEAK installé.
 dotnet build -c Release
 ```
 
-- Le mod sort dans `artifacts/bin/PvPEAK/release/`, l'installeur dans `artifacts/bin/PeakVersusInstaller/release/`.
+- Le mod sort dans `artifacts/bin/PvPEAK/release/`, le lanceur dans `artifacts/bin/PeakVersusInstaller/release/`.
+- Publier une mise à jour : `python tools/publish_update.py` (compile, met en ligne sur une release GitHub seulement les fichiers modifiés, puis met à jour le manifeste lu par les lanceurs). `--dry-run` pour tout préparer sans rien envoyer ; `--out DOSSIER --base-url URL` pour un autre serveur.
 - Copie `Config.Build.user.props.template` en `Config.Build.user.props` pour déposer automatiquement la DLL dans ton dossier de plugins.
 
 ## Crédits et licence
 - Basé sur [PvPEAK](https://github.com/HuFlungDu/PvPEAK) de HuFlungDu (GPL-3.0).
+- Module optionnel du lanceur : [Thunderfen](https://thunderstore.io/c/peak/p/takoyaki/Thunderfen/) de takoyaki (MIT) et [PLL Library](https://thunderstore.io/c/peak/p/AeralisFoundation/PLL_Library/) d'Aeralis Foundation, téléchargés depuis Thunderstore sur le PC de chaque joueur, jamais redistribués.
 - Conçu par Alexoyd. Ce mod n'est pas affilié à Aggro Crab ni à Landfall.
 - Licence **GPL-3.0** : voir [LICENSE](LICENSE).

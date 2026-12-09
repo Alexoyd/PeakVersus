@@ -1,7 +1,9 @@
 # Changelog
 
-PEAK Versus (prochaine version)
+PEAK Versus 0.2.0
 ========
+	- Nouveau lanceur avec une vraie fenêtre (remplace l'installeur en terminal) : il vérifie les mises à jour à chaque ouverture (le gros bouton devient « Mettre à jour », puis « Jouer »), se met à jour lui-même, ne télécharge que les fichiers du mod qui ont changé, affiche les nouveautés, lance PEAK, coupe ou réactive les mods, et pose une icône sur le bureau
+	- Module optionnel dans le lanceur : le biome Thunderfen (takoyaki) et PLL Library, téléchargés depuis Thunderstore. Demande DirectX 11 (option de lancement -force-d3d11)
 	- Nouvel objet en boutique : le Raccourci (1 pt), qui téléporte au prochain feu de camp. Essayez-le
 	- Pistolet farceur (boutique, 4 pts, ou valises de la tour) : 3 tirs, chacun à pile ou face entre un bouchon (une poussée à distance) et de la glu (5 s collé, le temps de doubler ou de fouiller le sac). Ne blesse jamais. Modèle 3D et texture faits pour le mod (bois, cordes, bouchon)
 	- Plus de game over : si les quatre joueurs tombent, tout le monde se relève au dernier feu allumé pour recommencer le biome, avec −2 pts par joueur

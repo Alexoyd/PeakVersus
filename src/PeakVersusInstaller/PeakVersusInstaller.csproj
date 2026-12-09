@@ -2,11 +2,16 @@
 
   <PropertyGroup>
     <!-- .NET Framework 4.8 ships with Windows, so the exe runs without installing anything. -->
-    <OutputType>Exe</OutputType>
+    <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>
-    <AssemblyName>PeakVersus-Setup</AssemblyName>
+    <AssemblyName>PeakVersus-Launcher</AssemblyName>
     <RootNamespace>PeakVersusInstaller</RootNamespace>
+    <!-- The launcher's own version (the mod has its own, in PvPEAK.csproj). Raise it to push a new launcher. -->
+    <Version>2.0.0</Version>
+    <AssemblyTitle>PEAK Versus</AssemblyTitle>
+    <Product>PEAK Versus</Product>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>peakversus.ico</ApplicationIcon>
     <IsPeakMod>false</IsPeakMod>
     <ThunderstorePackable>false</ThunderstorePackable>
     <ModDll>$(SolutionRoot)artifacts/bin/PvPEAK/$(Configuration.ToLower())/com.github.Alexoyd.PeakVersus.dll</ModDll>
@@ -16,9 +21,13 @@
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="Microsoft.CSharp" />
   </ItemGroup>
 
-  <!-- Build the mod first, then embed its DLL in the installer. -->
+  <!-- Build the mod first, then embed its DLL in the launcher (first install without internet). -->
   <ItemGroup>
     <ProjectReference Include="../PvPEAK/PvPEAK.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
     <EmbeddedResource Include="$(ModDll)" LogicalName="PeakVersus.dll" />

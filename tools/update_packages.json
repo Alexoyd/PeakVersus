@@ -1,0 +1,38 @@
+[
+  {
+    "id": "thunderfen",
+    "name": "Biome Thunderfen",
+    "description": "Un 3e biome : marais d'orage, crocodiles, éclairs (par takoyaki, avec PLL Library d'Aeralis Foundation). Parcours : Plage, Tropiques, Thunderfen, Volcan, Sommet. Tout le groupe doit l'avoir.",
+    "note": "Exige DirectX 11 : ajoute -force-d3d11 aux options de lancement de PEAK dans Steam.",
+    "version": "1.0.7+pll5.9.10",
+    "default": false,
+    "detect": "BepInEx/plugins/PLL_Library.dll",
+    "size": 206087986,
+    "parts": [
+      {
+        "name": "PLL Library 5.9.10",
+        "url": "https://thunderstore.io/package/download/AeralisFoundation/PLL_Library/5.9.10/",
+        "map": [{ "from": "PLL_Library.dll", "to": "BepInEx/plugins/PLL_Library.dll" }]
+      },
+      {
+        "name": "Unified Ray Tracing 1.0.0",
+        "url": "https://thunderstore.io/package/download/AeralisFoundation/Unified_Ray_Tracing/1.0.0/",
+        "map": [{ "from": "unifiedraytracing", "to": "BepInEx/plugins/AeralisFoundation-Unified_Ray_Tracing/unifiedraytracing" }]
+      },
+      {
+        "name": "PLL Fog Resources 1.0.0",
+        "url": "https://thunderstore.io/package/download/AeralisFoundation/PLL_Fog_Resources/1.0.0/",
+        "map": [{ "from": "NativeFog.bundle", "to": "BepInEx/plugins/AeralisFoundation-PLL_Fog_Resources/NativeFog.bundle" }]
+      },
+      {
+        "name": "Thunderfen 1.0.7",
+        "url": "https://thunderstore.io/package/download/takoyaki/Thunderfen/1.0.7/",
+        "map": [
+          { "from": "plugins/", "to": "BepInEx/plugins/" },
+          { "from": "patchers/", "to": "BepInEx/patchers/" },
+          { "from": "config/", "to": "BepInEx/config/" }
+        ]
+      }
+    ]
+  }
+]
