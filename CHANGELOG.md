@@ -1,5 +1,15 @@
 # Changelog
 
+PEAK Versus 0.3.0
+========
+	- Options de l'hôte (F6), nouvel onglet « Fonctionnalités » : l'hôte coche ou décoche l'arène de duel, la tour rocheuse, le raccourci, le pistolet farceur, la trappe (et la trappe au-dessus du vide), le rocher, la dynamite et le décor qu'elle casse, la pioche, la corde d'encordement, l'œil du guide, le retour au dernier feu et le spectateur limité aux coéquipiers. Tout est coché par défaut sauf la pioche. Les réglages de l'hôte restent enregistrés d'une session à l'autre
+	- Fenêtre F6 rangée en trois onglets : Partie, Fonctionnalités, Mes touches
+	- Nouveau look du lanceur (2.1.0) : ciel de crépuscule avec deux sommets et deux drapeaux face à face, cartes arrondies, interrupteurs, barres de défilement sombres. Le gros bouton porte la tête de Ganach, qui a exigé des boutons
+	- Trappe de branches (boutique, 2 pts) : un plancher de branches posé devant soi, au sol ou au-dessus d'un vide de 4 m au plus. Il tient pour son équipe (qui le voit un peu plus vert, avec une étiquette) et cède sous un adversaire : chute et culbute, jamais mortelle. 2 trappes par équipe
+	- Rocher à poser (boutique, 3 pts) : fait tomber devant soi un gros rocher du biome pour barrer le passage à l'autre équipe. Il s'effrite au bout de 4 minutes. 2 rochers par équipe, jamais près d'un feu
+	- Dynamite (boutique, 3 pts) : la dynamite du jeu fait maintenant sauter le décor. Rochers isolés, arbres et éléments du décor (jusqu'à 7 m de large) volent en éclats autour de l'explosion, chez tous les joueurs ; elle détruit aussi les rochers posés et les trappes. La montagne elle-même ne bouge pas
+	- Pioche (désactivée par défaut, à cocher par l'hôte dans F6) : taille une marche dans une paroi raide, 6 marches par pioche
+
 PEAK Versus 0.2.0
 ========
 	- Nouveau lanceur avec une vraie fenêtre (remplace l'installeur en terminal) : il vérifie les mises à jour à chaque ouverture (le gros bouton devient « Mettre à jour », puis « Jouer »), se met à jour lui-même, ne télécharge que les fichiers du mod qui ont changé, affiche les nouveautés, lance PEAK, coupe ou réactive les mods, et pose une icône sur le bureau

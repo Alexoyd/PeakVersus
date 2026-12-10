@@ -20,6 +20,10 @@ public enum VersusProduct
     ExtraVote = 8,
     Shortcut = 9,
     PrankGun = 10,
+    Trapdoor = 11,
+    Boulder = 12,
+    Dynamite = 13,
+    Pickaxe = 14,
 }
 
 public static partial class VersusGame
@@ -83,8 +87,9 @@ public static partial class VersusGame
     public static void Reset()
     {
         VersusState previous = State;
-        State = new VersusState { options = previous.options };
-        if (previous.options.carryScores)
+        // The host's saved choices; a client gets the host's options with the first state sync.
+        State = new VersusState { options = VersusOptions.Saved() };
+        if (State.options.carryScores)
         {
             State.wallets = previous.wallets;
             State.teamPots = previous.teamPots;
@@ -308,6 +313,7 @@ public static partial class VersusGame
         TrySpawnPendingRelics();
         CheckTowerEmptied();
         CheckTethers();
+        TickTerrain();
         bool changed = State.effects.RemoveAll(e => Now - e.start >= TrapMaxSeconds) > 0;
         if (State.gluedUntil.Count > 0 && State.gluedUntil.Values.All(until => Now >= until))
         {
@@ -413,6 +419,10 @@ public static partial class VersusGame
         VersusProduct.ExtraVote => 3,
         VersusProduct.Shortcut => 1,
         VersusProduct.PrankGun => 4,
+        VersusProduct.Trapdoor => 2,
+        VersusProduct.Boulder => 3,
+        VersusProduct.Dynamite => 3,
+        VersusProduct.Pickaxe => 3,
         _ => 99,
     };
 
@@ -431,7 +441,23 @@ public static partial class VersusGame
         VersusProduct.ExtraVote => "Vote supplémentaire",
         VersusProduct.Shortcut => "Raccourci (téléporte au prochain feu)",
         VersusProduct.PrankGun => "Pistolet farceur (3 tirs : bouchon ou glu)",
+        VersusProduct.Trapdoor => "Trappe de branches (cède sous un adversaire)",
+        VersusProduct.Boulder => "Rocher à poser (barre le passage)",
+        VersusProduct.Dynamite => "Dynamite (fait sauter rochers et décor)",
+        VersusProduct.Pickaxe => "Pioche (taille 6 marches dans la paroi)",
         _ => "?",
+    };
+
+    // The host switches the newer products on and off (F6, "Fonctionnalités"). The pickaxe starts switched off.
+    public static bool ProductAvailable(VersusProduct product) => product switch
+    {
+        VersusProduct.Shortcut => State.options.shortcut,
+        VersusProduct.PrankGun => State.options.prankGun,
+        VersusProduct.Trapdoor => State.options.trapdoor,
+        VersusProduct.Boulder => State.options.boulder,
+        VersusProduct.Dynamite => State.options.dynamite,
+        VersusProduct.Pickaxe => State.options.pickaxe,
+        _ => true,
     };
 
     public static void MasterPurchase(string user, VersusProduct product)
@@ -445,6 +471,7 @@ public static partial class VersusGame
             Announce("L'encens du retour a déjà été vendu dans cette partie", 4f, user);
             return;
         }
+        if (!ProductAvailable(product)) { return; }
         if (product == VersusProduct.ExtraVote && (State.voteCampfire < 0 || State.extraVotes.ContainsKey(user)))
         {
             Announce(State.voteCampfire < 0 ? "Aucun vote en cours" : "Un seul vote supplémentaire par vote", 3f, user);
@@ -475,6 +502,16 @@ public static partial class VersusGame
                 State.modifier = RollModifier();
                 Announce($"Modificateur relancé — {ModifierName(State.modifier)}", 6f);
                 break;
+            case VersusProduct.Dynamite:
+                // The game's own dynamite: light it, throw it, it blows up rocks and decor (VersusTerrain).
+                if (!MasterGiveDynamite(user))
+                {
+                    AddPoints(user, price);
+                    Announce("Inventaire plein : libère un emplacement, achat remboursé", 4f, user);
+                    Broadcast();
+                    return;
+                }
+                break;
             default:
                 VersusItemKind kind = product switch
                 {
@@ -484,6 +521,9 @@ public static partial class VersusGame
                     VersusProduct.CampfireTrap => VersusItemKind.CampfireTrap,
                     VersusProduct.Shortcut => VersusItemKind.Shortcut,
                     VersusProduct.PrankGun => VersusItemKind.PrankGun,
+                    VersusProduct.Trapdoor => VersusItemKind.Trapdoor,
+                    VersusProduct.Boulder => VersusItemKind.Boulder,
+                    VersusProduct.Pickaxe => VersusItemKind.Pickaxe,
                     _ => VersusItemKind.Incense,
                 };
                 if (!MasterGiveVersusItem(user, kind, refund: 0))

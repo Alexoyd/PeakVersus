@@ -92,6 +92,7 @@ public partial class Plugin : BaseUnityPlugin
         SafePatch(typeof(Versus.VersusGuideCompassPatches));
         SafePatch(typeof(Versus.VersusWipePatches));
         SafePatch(typeof(Versus.VersusPrankPatches));
+        SafePatch(typeof(Versus.VersusTerrainPatches));
 
         Utility.CreateLocalization();
 

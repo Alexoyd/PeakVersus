@@ -370,7 +370,7 @@ public static partial class VersusGame
         {
             string loser = winner == duel.a ? duel.b : duel.a;
             float giveAt = Time.time + (float)ResultSeconds + RewardDelay;
-            if (Random.value < PathGuideChance)
+            if (State.options.pathGuide && Random.value < PathGuideChance)
             {
                 duel.reward = VersusItems.DisplayName(VersusItemKind.PathGuide) + " (très rare !)";
                 pendingVersusGifts.Add((winner, VersusItemKind.PathGuide, giveAt));

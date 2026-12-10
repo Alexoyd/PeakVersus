@@ -89,6 +89,7 @@ public class VersusLocal : MonoBehaviour
         go.AddComponent<VersusArenaFx>();
         go.AddComponent<VersusTether>();
         go.AddComponent<VersusPrank>();
+        go.AddComponent<VersusTerrain>();
     }
 
     public static void ResetLocal()
@@ -433,6 +434,15 @@ public class VersusLocal : MonoBehaviour
                 break;
             case VersusItemKind.Shortcut:
                 if (me.input.usePrimaryWasPressed) { UseShortcut(me); }
+                break;
+            case VersusItemKind.Trapdoor:
+                if (me.input.usePrimaryWasPressed) { VersusTerrain.UseTrapdoor(me); }
+                break;
+            case VersusItemKind.Boulder:
+                if (me.input.usePrimaryWasPressed) { VersusTerrain.UseBoulder(me); }
+                break;
+            case VersusItemKind.Pickaxe:
+                if (me.input.usePrimaryWasPressed) { VersusTerrain.UsePickaxe(me); }
                 break;
             case VersusItemKind.Magnifier:
                 ScanWithMagnifier(me);

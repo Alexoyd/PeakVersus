@@ -18,7 +18,9 @@ public class VersusHud : MonoBehaviour
     bool optionsOpen;
     bool duelOpen;
     Rect duelRect = new(440, 160, 380, 260);
-    Rect optionsRect = new(440, 80, 420, 380);
+    Rect optionsRect = new(440, 80, 460, 380);
+    int optionsTab;
+    static readonly string[] OptionsTabs = { "Partie", "Fonctionnalités", "Mes touches" };
     bool infiniteStamina;
     string vanillaFilter = "";
     Vector2 godScroll;
@@ -228,9 +230,12 @@ public class VersusHud : MonoBehaviour
         if (me.data.dead)
         {
             bool teammateUp = Character.AllCharacters.Any(c => c != null && c != me && !c.isBot && !c.data.dead && VersusGame.TeamKey(c) == team);
+            string wipe = state.options.wipeRespawn
+                ? $"si tout le monde tombe, retour au dernier feu (−{VersusGame.WipePenalty} pts chacun)"
+                : "si tout le monde tombe, la partie s'arrête";
             lines.Add(teammateUp
-                ? "<color=#bbbbbb>Tu es tombé : tu suis ton coéquipier. Tu reviendras quand un feu s'allumera.</color>"
-                : $"<color=#bbbbbb>Ton équipe est hors-jeu : tu regardes les adversaires. Tu reviendras au prochain feu allumé ; si tout le monde tombe, retour au dernier feu (−{VersusGame.WipePenalty} pts chacun).</color>");
+                ? $"<color=#bbbbbb>Tu es tombé : tu {(state.options.teamSpectate ? "suis ton coéquipier" : "regardes la partie")}. Tu reviendras quand un feu s'allumera.</color>"
+                : $"<color=#bbbbbb>Ton équipe est hors-jeu : tu regardes les adversaires. Tu reviendras au prochain feu allumé ; {wipe}.</color>");
         }
         TetherRecord? tether = state.TetherOf(user);
         if (tether != null)
@@ -301,6 +306,7 @@ public class VersusHud : MonoBehaviour
         {
             if (product == VersusProduct.Incense && state.incenseSold) { continue; }
             if (product == VersusProduct.ExtraVote && state.voteCampfire < 0) { continue; }
+            if (!VersusGame.ProductAvailable(product)) { continue; }
             string source = VersusGame.PaidByTeam(product) ? " (équipe)" : "";
             if (GUILayout.Button($"{VersusGame.ProductName(product)} — {VersusGame.Price(product)} pts{source}"))
             {
@@ -374,37 +380,93 @@ public class VersusHud : MonoBehaviour
 
     void DrawOptions(int id)
     {
-        VersusOptions options = VersusGame.State.options;
-        bool host = PhotonNetwork.IsMasterClient;
-        GUILayout.Label("<b>Partie</b>", labelStyle);
-        GUILayout.Label(host ? "Tu es l'hôte : ces réglages s'appliquent à la prochaine partie." : "Seul l'hôte peut modifier les réglages de partie.", labelStyle);
-        GUI.enabled = host;
-        bool separated = GUILayout.Toggle(options.spawnSeparated, "Spawns séparés (sinon : même zone avec trêve de départ)");
-        GUILayout.Label($"Trêve de départ (même zone) : {options.startTruceSeconds} s", labelStyle);
-        int truce = Mathf.RoundToInt(GUILayout.HorizontalSlider(options.startTruceSeconds, 0, 300) / 15f) * 15;
-        GUILayout.Label(options.biomes <= 0 ? "Durée : jusqu'au sommet (partie complète)" : $"Durée : {options.biomes} biome(s), le dernier feu fait office de sommet", labelStyle);
-        GUILayout.BeginHorizontal();
-        int biomes = options.biomes;
-        if (GUILayout.Button("1")) { biomes = 1; }
-        if (GUILayout.Button("2")) { biomes = 2; }
-        if (GUILayout.Button("3")) { biomes = 3; }
-        if (GUILayout.Button("4")) { biomes = 4; }
-        if (GUILayout.Button("Sommet")) { biomes = 0; }
-        GUILayout.EndHorizontal();
-        bool carry = GUILayout.Toggle(options.carryScores, "Garder les scores d'une partie à l'autre");
-        GUI.enabled = true;
-        if (host && (separated != options.spawnSeparated || truce != options.startTruceSeconds || biomes != options.biomes || carry != options.carryScores))
+        int tab = GUILayout.Toolbar(optionsTab, OptionsTabs);
+        if (tab != optionsTab)
         {
-            VersusOptions next = new() { spawnSeparated = separated, startTruceSeconds = truce, biomes = biomes, carryScores = carry };
+            optionsTab = tab;
+            optionsRect.height = 120f;   // let the window shrink to the new tab
+        }
+        GUILayout.Space(6);
+        bool host = PhotonNetwork.IsMasterClient;
+        VersusOptions current = VersusGame.State.options;
+        VersusOptions next = current.Clone();
+        if (optionsTab == 0) { DrawGameOptions(next, host); }
+        else if (optionsTab == 1) { DrawFeatureOptions(next, host); }
+        else
+        {
+            bool teamVoice = GUILayout.Toggle(Plugin.ConfigurationHandler.TeamVoiceInGame, "Entendre mon coéquipier en jeu (décoche si vous êtes sur Discord)");
+            if (teamVoice != Plugin.ConfigurationHandler.TeamVoiceInGame) { Plugin.ConfigurationHandler.ConfigTeamVoiceInGame.Value = teamVoice; }
+            DrawKeyBindings();
+        }
+        GUI.enabled = true;
+        if (host && optionsTab < 2 && !next.SameAs(current))
+        {
             VersusGame.State.options = next;
             VersusNet.ToMaster(nameof(VersusNet.RPC_SetOptions), Newtonsoft.Json.JsonConvert.SerializeObject(next));
         }
-        GUILayout.Space(6);
-        bool teamVoice = GUILayout.Toggle(Plugin.ConfigurationHandler.TeamVoiceInGame, "Entendre mon coéquipier en jeu (décoche si vous êtes sur Discord)");
-        if (teamVoice != Plugin.ConfigurationHandler.TeamVoiceInGame) { Plugin.ConfigurationHandler.ConfigTeamVoiceInGame.Value = teamVoice; }
-        DrawKeyBindings();
+        GUILayout.Space(4);
         if (GUILayout.Button("Fermer")) { optionsOpen = false; }
         GUI.DragWindow();
+    }
+
+    void DrawGameOptions(VersusOptions o, bool host)
+    {
+        GUILayout.Label(host ? "Tu es l'hôte : ces réglages comptent à partir de la prochaine partie, et restent enregistrés." : "Seul l'hôte peut modifier les réglages de partie.", labelStyle);
+        GUI.enabled = host;
+        o.spawnSeparated = GUILayout.Toggle(o.spawnSeparated, "Spawns séparés (sinon : même zone avec trêve de départ)");
+        GUILayout.Label($"Trêve de départ (même zone) : {o.startTruceSeconds} s", labelStyle);
+        o.startTruceSeconds = Mathf.RoundToInt(GUILayout.HorizontalSlider(o.startTruceSeconds, 0, 300) / 15f) * 15;
+        GUILayout.Label(o.biomes <= 0 ? "Durée : jusqu'au sommet (partie complète)" : $"Durée : {o.biomes} biome(s), le dernier feu fait office de sommet", labelStyle);
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("1")) { o.biomes = 1; }
+        if (GUILayout.Button("2")) { o.biomes = 2; }
+        if (GUILayout.Button("3")) { o.biomes = 3; }
+        if (GUILayout.Button("4")) { o.biomes = 4; }
+        if (GUILayout.Button("Sommet")) { o.biomes = 0; }
+        GUILayout.EndHorizontal();
+        o.carryScores = GUILayout.Toggle(o.carryScores, "Garder les scores d'une partie à l'autre");
+    }
+
+    // The newer features, each one switchable by the host. Objects and rules change at once; a biome event is
+    // drawn when the biome starts.
+    void DrawFeatureOptions(VersusOptions o, bool host)
+    {
+        GUILayout.Label(host
+            ? "Tu es l'hôte : décoche ce que vous ne voulez pas. Objets et règles changent tout de suite, les événements au prochain biome. Tes choix restent enregistrés. (Le menu de test F8 donne tout, coché ou non.)"
+            : "Choix de l'hôte (seul l'hôte peut les changer).", labelStyle);
+        GUI.enabled = host;
+        GUILayout.Label("<b>Événement de biome</b> (un par biome, tiré parmi ceux cochés)", labelStyle);
+        o.arena = GUILayout.Toggle(o.arena, "Arène de duel (halo rouge)");
+        o.tower = GUILayout.Toggle(o.tower, "Tour rocheuse (pitons et valises dorées)");
+        GUILayout.Label("<b>Boutique</b>", labelStyle);
+        o.shortcut = GUILayout.Toggle(o.shortcut, "Raccourci (téléporte au prochain feu)");
+        o.prankGun = GUILayout.Toggle(o.prankGun, "Pistolet farceur (aussi dans les valises de la tour)");
+        o.trapdoor = GUILayout.Toggle(o.trapdoor, "Trappe de branches");
+        GUI.enabled = host && o.trapdoor;
+        o.trapdoorOverGap = GUILayout.Toggle(o.trapdoorOverGap, $"      … aussi au-dessus d'un vide ({VersusGame.TrapdoorMaxDrop:0} m de chute au plus)");
+        GUI.enabled = host;
+        o.boulder = GUILayout.Toggle(o.boulder, "Rocher à poser");
+        o.dynamite = GUILayout.Toggle(o.dynamite, "Dynamite");
+        o.pickaxe = GUILayout.Toggle(o.pickaxe, "Pioche (taille des marches dans les parois)");
+        GUILayout.Label("<b>Règles</b>", labelStyle);
+        o.dynamiteBreaksDecor = GUILayout.Toggle(o.dynamiteBreaksDecor, "La dynamite casse le décor (rochers, arbres)");
+        o.tether = GUILayout.Toggle(o.tether, "Corde d'encordement entre coéquipiers");
+        o.pathGuide = GUILayout.Toggle(o.pathGuide, "Œil du guide (objet très rare : valises de la tour, duels)");
+        o.wipeRespawn = GUILayout.Toggle(o.wipeRespawn, $"Tout le monde tombe : retour au dernier feu, −{VersusGame.WipePenalty} pts (sinon fin de partie)");
+        o.teamSpectate = GUILayout.Toggle(o.teamSpectate, "Un mort ne regarde que ses coéquipiers");
+        if (!o.arena && !o.tower) { GUILayout.Label("<color=#ffaa55>Aucun événement coché : pas d'arène ni de tour.</color>", labelStyle); }
+        if (GUILayout.Button("Tout remettre par défaut"))
+        {
+            VersusOptions defaults = new();
+            defaults.spawnSeparated = o.spawnSeparated;
+            defaults.startTruceSeconds = o.startTruceSeconds;
+            defaults.biomes = o.biomes;
+            defaults.carryScores = o.carryScores;
+            o.arena = defaults.arena; o.tower = defaults.tower; o.shortcut = defaults.shortcut; o.prankGun = defaults.prankGun;
+            o.trapdoor = defaults.trapdoor; o.trapdoorOverGap = defaults.trapdoorOverGap; o.boulder = defaults.boulder; o.dynamite = defaults.dynamite;
+            o.pickaxe = defaults.pickaxe; o.dynamiteBreaksDecor = defaults.dynamiteBreaksDecor; o.tether = defaults.tether; o.pathGuide = defaults.pathGuide;
+            o.wipeRespawn = defaults.wipeRespawn; o.teamSpectate = defaults.teamSpectate;
+        }
     }
 
     // Each player's own keys, saved on their machine only.
@@ -555,6 +617,13 @@ public class VersusHud : MonoBehaviour
         {
             if (GUILayout.Button(VersusItems.DisplayName(kind))) { VersusNet.ToMaster(nameof(VersusNet.RPC_GodGive), user, (int)kind); }
         }
+        GUILayout.EndHorizontal();
+        GUILayout.BeginHorizontal();
+        foreach (VersusItemKind kind in new[] { VersusItemKind.Trapdoor, VersusItemKind.Boulder, VersusItemKind.Pickaxe })
+        {
+            if (GUILayout.Button(VersusItems.DisplayName(kind))) { VersusNet.ToMaster(nameof(VersusNet.RPC_GodGive), user, (int)kind); }
+        }
+        GiveVanillaButton("Dynamite", i => i.GetComponent<Dynamite>() != null);
         if (GUILayout.Button("Bing Bong"))
         {
             ushort bingBong = SingletonAsset<ItemDatabase>.Instance.itemLookup.FirstOrDefault(e => e.Value != null && e.Value.itemTags.HasFlag(Item.ItemTags.BingBong)).Key;

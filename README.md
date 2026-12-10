@@ -43,6 +43,10 @@ Les feux de camp sont des **zones de trêve** : aucune attaque à moins de 15 m.
 | **Pistolet farceur** | Boutique (4 pts) ou valises de la tour. 3 tirs, chacun au hasard : **bouchon** (une poussée à distance) ou **glu** (collé 5 s, le temps de le doubler ou de fouiller son sac). Pieds au sol pour tirer, jamais près des feux ni pendant la finale. |
 | **Œil du guide** | Très rare (valises de la tour, victoire en duel). L'écran s'assombrit 5 secondes et le début du chemin le plus simple vers le prochain feu s'illumine. 3 utilisations. |
 | **Raccourci** | Te téléporte au prochain feu de camp. 1 pt à la boutique. Essaie, tu verras. |
+| **Trappe de branches** | 2 pts. Un plancher de branches posé devant toi, au sol ou au-dessus d'un petit vide (4 m au plus). Il tient pour ton équipe et cède sous un adversaire. 2 par équipe. |
+| **Rocher à poser** | 3 pts. Un gros rocher du biome tombe devant toi et barre le passage 4 minutes. Pas près des feux. |
+| **Dynamite** | 3 pts. La dynamite du jeu fait sauter les rochers isolés, les arbres et le décor autour d'elle, ainsi que les rochers posés et les trappes. |
+| **Pioche** | Désactivée par défaut (l'hôte peut l'ajouter à la boutique dans F6, onglet « Fonctionnalités »). Taille une marche dans une paroi raide, 6 par pioche. |
 | **Bing Bong** | La mascotte. Le porter jusqu'à un feu rapporte des points. Volez-le. |
 
 ### Corde d'encordement
@@ -100,7 +104,7 @@ Avec [Gale](https://github.com/Kesomannen/gale) ou r2modman : installe **BepInEx
 ## Jouer
 1. Choisissez vos équipes : **même couleur de scout = même équipe**. Deux couleurs bien distinctes, par exemple rouge contre bleu. Le lobby affiche les équipes détectées.
 2. L'hôte clique sur **Host PEAK Versus**, puis invite les autres.
-3. L'hôte règle la partie avec **F6** : spawns séparés ou même zone avec trêve de départ, nombre de biomes, cumul des scores.
+3. L'hôte règle la partie avec **F6**. Onglet « Partie » : spawns séparés ou même zone avec trêve de départ, nombre de biomes, cumul des scores. Onglet « Fonctionnalités » : il coche ce que le groupe veut (arène, tour rocheuse, objets récents de la boutique, dynamite qui casse le décor, corde d'encordement, retour au dernier feu…). Ses choix restent enregistrés.
 
 | Touche | Action |
 |---|---|
@@ -108,10 +112,10 @@ Avec [Gale](https://github.com/Kesomannen/gale) ou r2modman : installe **BepInEx
 | G | Attraper une cheville |
 | B | Boutique et vote (près d'un feu) |
 | F7 | Scores et chronique |
-| F6 | Options de partie et touches |
+| F6 | Options : partie, fonctionnalités (hôte) et touches |
 | F8 | Menu de test, réservé à l'hôte (donne des objets, mode solo) |
 
-**Chacun peut changer ses touches en jeu** : ouvre les options (**F6**), section « Mes touches », clique sur une action puis appuie sur la nouvelle touche. La molette et les boutons latéraux de la souris marchent aussi. Le menu signale quand une touche sert déjà dans PEAK (par défaut, G fait aussi défiler les jumelles et le guide). Les touches sont aussi dans `BepInEx/config/com.github.Alexoyd.PeakVersus.cfg`.
+**Chacun peut changer ses touches en jeu** : ouvre les options (**F6**), onglet « Mes touches », clique sur une action puis appuie sur la nouvelle touche. La molette et les boutons latéraux de la souris marchent aussi. Le menu signale quand une touche sert déjà dans PEAK (par défaut, G fait aussi défiler les jumelles et le guide). Les touches sont aussi dans `BepInEx/config/com.github.Alexoyd.PeakVersus.cfg`.
 
 ---
 

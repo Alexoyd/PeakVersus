@@ -46,9 +46,17 @@ public static partial class VersusGame
             Broadcast();
             return;
         }
-        // One event per biome. The arena also stands in when no tower could be built here.
-        if (Random.value < 0.5f && PlaceTowerBetween(segment, from, to)) { return; }
-        PlaceArenaBetween(segment, from, to);
+        // One event per biome, drawn among those the host left on (F6). The arena also stands in when no
+        // tower could be built here.
+        bool arena = State.options.arena;
+        bool tower = State.options.tower;
+        if (tower && (!arena || Random.value < 0.5f) && PlaceTowerBetween(segment, from, to)) { return; }
+        if (arena)
+        {
+            PlaceArenaBetween(segment, from, to);
+            return;
+        }
+        Broadcast();
     }
 
     // ---------- placement ----------

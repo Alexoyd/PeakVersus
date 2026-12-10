@@ -362,11 +362,12 @@ public class VersusTowerPatches
         if (!VersusGame.Active || !VersusGame.IsMaster || !(__instance is Luggage) || spawnSpots.Count == 0) { return; }
         PhotonView view = __instance.GetComponent<PhotonView>();
         if (view == null || !VersusGame.IsTowerSuitcase(view.ViewID)) { return; }
-        if (Random.value < VersusGame.PathGuideChance && SpawnTagged(VersusItemKind.PathGuide, spawnSpots[0], 0.4f))
+        VersusOptions options = VersusGame.State.options;
+        if (options.pathGuide && Random.value < VersusGame.PathGuideChance && SpawnTagged(VersusItemKind.PathGuide, spawnSpots[0], 0.4f))
         {
             VersusGame.Announce("Une lueur étrange sort d'une valise de la tour…", 4f);
         }
-        if (Random.value < VersusGame.PrankGunChanceInSuitcase && SpawnTagged(VersusItemKind.PrankGun, spawnSpots[0], 0.7f))
+        if (options.prankGun && Random.value < VersusGame.PrankGunChanceInSuitcase && SpawnTagged(VersusItemKind.PrankGun, spawnSpots[0], 0.7f))
         {
             VersusGame.Announce("Un pistolet farceur dans une valise de la tour !", 4f);
         }

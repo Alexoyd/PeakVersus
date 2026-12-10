@@ -28,6 +28,7 @@ public class ConfigurationHandler
     public ConfigEntry<bool> ConfigTeamVoiceInGame;
     public ConfigEntry<int> ConfigPeakCountdown;
     public ConfigEntry<bool> ConfigGodMenuEnabled;
+    public ConfigEntry<string> ConfigHostOptions;
 
     public int ItemSafeDistance => ConfigItemSafeDistance.Value;
     public string PushKey => ConfigPushKey.Value;
@@ -74,6 +75,7 @@ public class ConfigurationHandler
         ConfigPeakCountdown = _config.Bind("Tuning", "Peak Countdown", 75, "Secondes de compte à rebours au sommet (pacte ou mêlée).");
         ConfigTeamVoiceInGame = _config.Bind("Voice", "Team Voice In Game", true, "true : tu entends ton coéquipier en jeu à toute distance. false : coéquipier muet en jeu (si vous êtes sur Discord).");
         ConfigGodMenuEnabled = _config.Bind("Debug", "God Menu Enabled", true, "Active le menu de test (F8).");
+        ConfigHostOptions = _config.Bind("Host", "Game Options", "", "Réglages de partie et fonctionnalités choisis par l'hôte dans F6 (JSON, gardé d'une session à l'autre). Vide = valeurs par défaut. Plus simple : règle-les en jeu.");
 
         Plugin.Logger.LogInfo("ConfigurationHandler: Item Safe Distance Loaded: " + ConfigItemSafeDistance.Value);
 

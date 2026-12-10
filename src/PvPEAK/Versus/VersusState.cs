@@ -39,6 +39,49 @@ public class VersusOptions
     public int biomes = 0;              // 0 = all the way to the peak, otherwise stop after N biomes
     public bool carryScores = false;
     public int startTruceSeconds = 90;  // same-spawn mode only
+    public bool pickaxe = false;        // the step-cutting pickaxe, off until the group wants it
+
+    // Recent features the host can switch off (F6, "Fonctionnalités" tab). A field missing from an older JSON
+    // keeps its default here, so everything new starts switched on.
+    public bool arena = true;           // biome event: duel arena
+    public bool tower = true;           // biome event: rock tower with golden suitcases
+    public bool shortcut = true;        // shop: teleport to the next fire
+    public bool prankGun = true;        // shop and tower suitcases
+    public bool trapdoor = true;        // shop
+    public bool trapdoorOverGap = true; // a trapdoor may bridge a drop of up to TrapdoorMaxDrop
+    public bool boulder = true;         // shop
+    public bool dynamite = true;        // shop
+    public bool dynamiteBreaksDecor = true;
+    public bool tether = true;          // rope tether between teammates
+    public bool pathGuide = true;       // very rare loot (tower suitcases, duel prize)
+    public bool wipeRespawn = true;     // everyone down: back to the last fire instead of game over
+    public bool teamSpectate = true;    // the dead only watch their teammates while one is standing
+
+    public VersusOptions Clone() => Newtonsoft.Json.JsonConvert.DeserializeObject<VersusOptions>(Newtonsoft.Json.JsonConvert.SerializeObject(this)) ?? new VersusOptions();
+
+    public bool SameAs(VersusOptions other) => Newtonsoft.Json.JsonConvert.SerializeObject(this) == Newtonsoft.Json.JsonConvert.SerializeObject(other);
+
+    // The host's choices are kept in its config file from one session to the next.
+    public static VersusOptions Saved()
+    {
+        string json = Plugin.ConfigurationHandler?.ConfigHostOptions?.Value ?? "";
+        if (json.Trim() == "") { return new VersusOptions(); }
+        try
+        {
+            return Newtonsoft.Json.JsonConvert.DeserializeObject<VersusOptions>(json) ?? new VersusOptions();
+        }
+        catch (System.Exception e)
+        {
+            Plugin.Logger.LogWarning($"Saved game options unreadable, defaults used: {e.Message}");
+            return new VersusOptions();
+        }
+    }
+
+    public void Save()
+    {
+        if (Plugin.ConfigurationHandler?.ConfigHostOptions == null) { return; }
+        Plugin.ConfigurationHandler.ConfigHostOptions.Value = Newtonsoft.Json.JsonConvert.SerializeObject(this);
+    }
 }
 
 public class DebtRecord
@@ -124,6 +167,46 @@ public class TowerRecord
     public Vector3 Top() => new(x, top, z);
 }
 
+// A trapdoor of branches: it holds for its own team and gives way under an opponent.
+public class TrapdoorRecord
+{
+    public int id;
+    public string team = "";
+    public string owner = "";
+    public float x, y, z, yaw;
+    public double armedAt;
+    public bool fallen;
+    public double fallenAt;
+}
+
+// A boulder placed to block the other team, built from a rock of the biome. Dynamite or time breaks it.
+public class BoulderRecord
+{
+    public int id;
+    public string team = "";
+    public string owner = "";
+    public TowerPiece piece = new();
+    public double expires;
+    public bool broken;
+    public double brokenAt;
+}
+
+// A step cut into a wall with the pickaxe.
+public class StepRecord
+{
+    public int id;
+    public float x, y, z;
+    public float nx, nz;    // horizontal direction out of the wall
+}
+
+// A piece of the map blown up by dynamite, found again on every machine by its name and position.
+public class BrokenDecor
+{
+    public string name = "";
+    public float x, y, z;
+    public double at;
+}
+
 // Two teammates tied together with a rope.
 public class TetherRecord
 {
@@ -194,6 +277,11 @@ public class VersusState
     public List<TetherRecord> tethers = new();
     // Pistolet farceur: who is glued, until when (network time)
     public Dictionary<string, double> gluedUntil = new();
+    // Traps, blocks and blasts on the terrain (VersusTerrain.cs)
+    public List<TrapdoorRecord> trapdoors = new();
+    public List<BoulderRecord> boulders = new();
+    public List<StepRecord> steps = new();
+    public List<BrokenDecor> brokenDecor = new();
 
     public TetherRecord? TetherOf(string user) => tethers.FirstOrDefault(t => t.a == user || t.b == user);
 

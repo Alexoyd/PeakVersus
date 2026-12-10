@@ -142,6 +142,13 @@ public class VersusNet : MonoBehaviourPun
     [PunRPC] public void RPC_PrankHit(int effect, Vector3 direction, string shooter, PhotonMessageInfo info) { if (FromHost(info)) { VersusPrank.OnHit((PrankEffect)effect, direction, shooter); } }
     [PunRPC] public void RPC_PrankGunEmpty(string gun, PhotonMessageInfo info) { if (FromHost(info)) { VersusPrank.OnGunEmpty(gun); } }
 
+    // ---------- terrain: trapdoors, boulders, steps (VersusTerrain.cs) ----------
+    [PunRPC] public void RPC_PlaceTrapdoor(Vector3 position, float yaw, PhotonMessageInfo info) { if (info.Sender != null) { VersusGame.MasterPlaceTrapdoor(info.Sender.UserId, position, yaw); } }
+    [PunRPC] public void RPC_TrapdoorStep(int id, PhotonMessageInfo info) { if (info.Sender != null) { VersusGame.MasterTrapdoorStep(info.Sender.UserId, id); } }
+    [PunRPC] public void RPC_TrapdoorVictim(string owner, PhotonMessageInfo info) { if (FromHost(info)) { VersusTerrain.OnFellInTrap(owner); } }
+    [PunRPC] public void RPC_PlaceBoulder(Vector3 spot, Vector3 forward, PhotonMessageInfo info) { if (info.Sender != null) { VersusGame.MasterPlaceBoulder(info.Sender.UserId, spot, forward); } }
+    [PunRPC] public void RPC_CarveStep(Vector3 point, Vector3 normal, PhotonMessageInfo info) { if (info.Sender != null) { VersusGame.MasterCarveStep(info.Sender.UserId, point, normal); } }
+
     // ---------- rope tether ----------
 
     [PunRPC] public void RPC_TieRope(string partner, PhotonMessageInfo info) { if (info.Sender != null) { VersusGame.MasterTie(info.Sender.UserId, partner); } }

@@ -89,7 +89,7 @@ public class VersusWipePatches
     [HarmonyPrefix]
     static bool CheckEndGamePrefix()
     {
-        if (!VersusGame.Active || !PhotonNetwork.IsMasterClient) { return true; }
+        if (!VersusGame.Active || !PhotonNetwork.IsMasterClient || !VersusGame.State.options.wipeRespawn) { return true; }
         if (Character.AllCharacters.Any(c => c != null && !c.isBot && !c.data.dead)) { return true; }
         return !VersusGame.MasterTeamWipe();
     }
@@ -100,7 +100,7 @@ public class VersusWipePatches
     [HarmonyPostfix]
     static void CanBeSpectatedPostfix(CharacterData __instance, ref bool __result)
     {
-        if (!__result || !VersusGame.Active) { return; }
+        if (!__result || !VersusGame.Active || !VersusGame.State.options.teamSpectate) { return; }
         Character me = Character.localCharacter;
         if (me == null || me.data == __instance) { return; }
         Character other = __instance.GetComponent<Character>();

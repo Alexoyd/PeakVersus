@@ -23,7 +23,8 @@ public static partial class VersusGame
         RefreshRoster();
         string team = State.TeamOf(user);
         string problem =
-            user == partner || team == "" || State.TeamOf(partner) != team ? "On ne s'encorde qu'avec un coéquipier"
+            !State.options.tether ? "L'encordement est désactivé par l'hôte (F6)"
+            : user == partner || team == "" || State.TeamOf(partner) != team ? "On ne s'encorde qu'avec un coéquipier"
             : !StillThere(user) || !StillThere(partner) ? "Ton coéquipier n'est pas en état de s'encorder"
             : State.TetherOf(user) != null || State.TetherOf(partner) != null ? "L'un de vous est déjà encordé"
             : "";
@@ -127,6 +128,11 @@ public class VersusTether : MonoBehaviour
         if (VersusGame.State.TetherOf(Me) != null)
         {
             VersusNet.ToMaster(nameof(VersusNet.RPC_UntieRope));
+            return;
+        }
+        if (!VersusGame.State.options.tether)
+        {
+            VersusHud.Toast("L'encordement est désactivé par l'hôte (F6)", 2.5f);
             return;
         }
         if (!HoldsRope(me))

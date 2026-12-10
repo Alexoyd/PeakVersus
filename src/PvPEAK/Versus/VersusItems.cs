@@ -19,6 +19,9 @@ public enum VersusItemKind
     DuelGun = 8,
     PathGuide = 9,
     PrankGun = 10,
+    Trapdoor = 11,
+    Boulder = 12,
+    Pickaxe = 13,
 }
 
 // Versus items are vanilla items tagged with a custom key in their instance data.
@@ -29,6 +32,7 @@ public static class VersusItems
     public const DataEntryKey UsesKey = (DataEntryKey)202;
     public const int ScissorsUses = 2;
     public const int PathGuideUses = 3;
+    public const int PickaxeUses = 6;
 
     static readonly Dictionary<VersusItemKind, ushort> baseItems = new();
 
@@ -44,6 +48,9 @@ public static class VersusItems
         VersusItemKind.DuelGun => "Pistolet de duel",
         VersusItemKind.PathGuide => "Œil du guide",
         VersusItemKind.PrankGun => "Pistolet farceur",
+        VersusItemKind.Trapdoor => "Trappe de branches",
+        VersusItemKind.Boulder => "Rocher à poser",
+        VersusItemKind.Pickaxe => "Pioche",
         _ => "",
     };
 
@@ -60,6 +67,9 @@ public static class VersusItems
         VersusItemKind.DuelGun => "[Clic gauche] : tirer. Ne sert que pendant un duel, et disparaît à la fin.",
         VersusItemKind.PrankGun => "[Clic gauche], les pieds au sol : 3 tirs, chacun bouchon (une poussée à distance) ou glu (5 s collé). Pas près des feux.",
         VersusItemKind.PathGuide => "Très rare. [Clic gauche] : montre 5 secondes le début du chemin le plus simple vers le prochain feu. 3 utilisations.",
+        VersusItemKind.Trapdoor => "[Clic gauche] : pose devant toi un plancher de branches, au sol ou au-dessus d'un vide. Il tient pour ton équipe et cède sous un adversaire.",
+        VersusItemKind.Boulder => "[Clic gauche] : fait tomber devant toi un gros rocher pour barrer le passage. Il s'effrite au bout de 4 minutes, ou saute à la dynamite.",
+        VersusItemKind.Pickaxe => "[Clic gauche] face à une paroi : taille une marche où poser le pied. 6 marches.",
         _ => "",
     };
 
@@ -74,6 +84,8 @@ public static class VersusItems
         VersusItemKind.Shortcut => new Color(1f, 0.4f, 0.8f),
         VersusItemKind.DuelGun => new Color(0.9f, 0.1f, 0.1f),
         VersusItemKind.PathGuide => new Color(0.55f, 0.95f, 1f),
+        VersusItemKind.Boulder => new Color(0.55f, 0.5f, 0.45f),
+        VersusItemKind.Pickaxe => new Color(0.75f, 0.75f, 0.8f),
         _ => null,
     };
 
@@ -116,7 +128,8 @@ public static class VersusItems
 
     public static bool HasNoVanillaUse(VersusItemKind kind)
     {
-        return kind == VersusItemKind.Scissors || kind == VersusItemKind.Incense || kind == VersusItemKind.CampfireTrap || kind == VersusItemKind.Relic || kind == VersusItemKind.Shortcut || kind == VersusItemKind.DuelGun || kind == VersusItemKind.PathGuide || kind == VersusItemKind.PrankGun;
+        return kind == VersusItemKind.Scissors || kind == VersusItemKind.Incense || kind == VersusItemKind.CampfireTrap || kind == VersusItemKind.Relic || kind == VersusItemKind.Shortcut || kind == VersusItemKind.DuelGun || kind == VersusItemKind.PathGuide || kind == VersusItemKind.PrankGun
+            || kind == VersusItemKind.Trapdoor || kind == VersusItemKind.Boulder || kind == VersusItemKind.Pickaxe;
     }
 
     public static bool HasBingBong(Character character)
@@ -148,6 +161,10 @@ public static class VersusItems
         {
             data.RegisterNewEntry<IntItemData>(UsesKey).Value = PathGuideUses;
         }
+        if (kind == VersusItemKind.Pickaxe)
+        {
+            data.RegisterNewEntry<IntItemData>(UsesKey).Value = PickaxeUses;
+        }
         return data;
     }
 
@@ -171,6 +188,10 @@ public static class VersusItems
             VersusItemKind.PathGuide => [i => i.name == "Pirate Compass", i => i.GetComponentInChildren<CompassPointer>(true) != null],
             VersusItemKind.PrankGun => [i => i.GetComponentInChildren<Action_RaycastDart>(true) != null, i => i.GetComponent<Actions_Binoculars>() != null],
             VersusItemKind.DuelGun => [i => i.GetComponentInChildren<Action_RaycastDart>(true) != null, i => i.GetComponent<Actions_Binoculars>() != null],
+            // A bundle of firewood, a stone, a rescue hook: what each one is made of.
+            VersusItemKind.Trapdoor => [i => i.name == "FireWood", i => i.name.Contains("Wood")],
+            VersusItemKind.Boulder => [i => i.name == "Stone", i => i.name.Contains("Stone") || i.name.Contains("Rock")],
+            VersusItemKind.Pickaxe => [i => i.name == "RescueHook", i => i.GetComponent<ClimbingSpikeComponent>() != null],
             _ => [],
         };
         foreach (Func<Item, bool> matcher in matchers)

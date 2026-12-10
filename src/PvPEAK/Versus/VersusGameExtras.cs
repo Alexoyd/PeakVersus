@@ -209,6 +209,7 @@ public static partial class VersusGame
     {
         if (!IsMaster) { return; }
         State.options = options;
+        options.Save();
         Broadcast();
     }
 }
