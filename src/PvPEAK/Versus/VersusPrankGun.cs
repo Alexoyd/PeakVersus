@@ -325,6 +325,12 @@ public static class PrankModel
 
     public static void Apply(Item item, bool firstTime)
     {
+        // This item's own copy of the UI data (not the blowgun prefab's): held-item displays show the pistol.
+        if (Icon() is Texture2D pistolIcon && item.UIData != null && item.UIData.icon != pistolIcon)
+        {
+            item.UIData.icon = pistolIcon;
+            item.UIData.altIcon = pistolIcon;
+        }
         Transform? existing = item.transform.Find("Pistolet farceur");
         Renderer[] originals = item.GetComponentsInChildren<Renderer>(true)
             .Where(r => (r is MeshRenderer || r is SkinnedMeshRenderer) && (existing == null || !r.transform.IsChildOf(existing)))
@@ -490,6 +496,24 @@ public static class PrankModel
 
     static float F(string text) => float.Parse(text, CultureInfo.InvariantCulture);
 
+    // The pistol's own inventory icon, instead of the blowgun's.
+    static Texture2D? icon;
+    static bool iconTried;
+
+    public static Texture2D? Icon()
+    {
+        if (!iconTried)
+        {
+            iconTried = true;
+            try { icon = LoadTexture("PeakVersus.pistol_icon.png"); }
+            catch (Exception e) { Plugin.Logger.LogWarning($"Prank pistol icon: {e.Message}"); }
+            if (icon != null) { icon.name = "Pistolet farceur (icône)"; }
+        }
+        return icon;
+    }
+
+    public static bool IsIcon(Texture? texture) => texture != null && icon != null && texture == icon;
+
     static Texture2D? LoadTexture(string name)
     {
         using Stream? stream = typeof(PrankModel).Assembly.GetManifestResourceStream(name);
@@ -515,6 +539,40 @@ public static class PrankModel
 
 public class VersusPrankPatches
 {
+    // Inventory slots draw the prefab's icon, and the Pistolet farceur's prefab is the blowgun: show the pistol.
+    [HarmonyPatch(typeof(InventoryItemUI), nameof(InventoryItemUI.SetItem))]
+    [HarmonyPostfix]
+    static void SlotIconPostfix(InventoryItemUI __instance, ItemSlot slot)
+    {
+        try
+        {
+            if (__instance == null || __instance.icon == null || slot == null || slot.IsEmpty() || slot.prefab == null) { return; }
+            if (VersusItems.GetKind(slot.data) == VersusItemKind.PrankGun)
+            {
+                if (PrankModel.Icon() is Texture2D icon) { __instance.icon.texture = icon; }
+            }
+            else if (PrankModel.IsIcon(__instance.icon.texture))
+            {
+                // Same blowgun prefab, but a real blowgun now: its own icon back.
+                __instance.icon.texture = slot.prefab.UIData.GetIcon();
+            }
+        }
+        catch (Exception e) { Plugin.Logger.LogWarning($"Prank pistol slot icon: {e.Message}"); }
+    }
+
+    // Same in the backpack wheel.
+    [HarmonyPatch(typeof(BackpackWheelSlice), "SetItemIcon")]
+    [HarmonyPostfix]
+    static void WheelIconPostfix(BackpackWheelSlice __instance, Item iconHolder, ItemInstanceData itemInstanceData)
+    {
+        try
+        {
+            if (__instance == null || __instance.image == null || iconHolder == null) { return; }
+            if (VersusItems.GetKind(itemInstanceData) == VersusItemKind.PrankGun && PrankModel.Icon() is Texture2D icon) { __instance.image.texture = icon; }
+        }
+        catch (Exception e) { Plugin.Logger.LogWarning($"Prank pistol wheel icon: {e.Message}"); }
+    }
+
     // Glued: the game reads no movement input at all, as with a menu open. Looking around and talking still work.
     [HarmonyPatch(typeof(CharacterInput), "Sample")]
     [HarmonyPrefix]

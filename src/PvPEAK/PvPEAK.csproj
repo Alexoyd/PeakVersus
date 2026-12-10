@@ -20,6 +20,8 @@
     <EmbeddedResource Include="Assets/pistol.obj" LogicalName="PeakVersus.pistol.obj" />
     <EmbeddedResource Include="Assets/pistol.mtl" LogicalName="PeakVersus.pistol.mtl" />
     <EmbeddedResource Include="Assets/pistol.png" LogicalName="PeakVersus.pistol.png" />
+    <!-- Its inventory icon, cut from the final render (apercu_pistolet/pistolet_final_vs_reference.png). -->
+    <EmbeddedResource Include="Assets/pistol_icon.png" LogicalName="PeakVersus.pistol_icon.png" />
   </ItemGroup>
 
   <ItemGroup>
