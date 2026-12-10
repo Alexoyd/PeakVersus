@@ -81,7 +81,7 @@ internal sealed class LauncherForm : Form
         playButton.Font = Theme.Play;
         playButton.Radius = 18;
         playButton.Gradient = true;
-        playButton.Avatar = Theme.Embedded("Ganach.png");
+        playButton.Avatar = ganachPlay;
         playButton.Click += async (_, _) => await MainButton();
         tips.SetToolTip(playButton, "Ganach voulait des boutons. Il a eu un bouton, avec sa tête dessus.");
         Controls.Add(playButton);
@@ -392,16 +392,27 @@ internal sealed class LauncherForm : Form
         await Play();
     }
 
+    // Ganach has two faces: one for "play", one for "there's an update" (and while it downloads).
+    readonly Image? ganachPlay = Theme.Embedded("Ganach.png");
+    readonly Image? ganachUpdate = Theme.Embedded("GanachUpdate.png");
+
+    void SetGanach(Image? face)
+    {
+        if (face != null && playButton.Avatar != face) { playButton.Avatar = face; }
+    }
+
     void UpdateMainButton()
     {
         if (busy)
         {
+            SetGanach(ganachUpdate);
             playButton.Text = "MISE À JOUR…";
             playButton.Caption = "Ganach surveille le téléchargement";
             return;
         }
         if (game == null)
         {
+            SetGanach(ganachPlay);
             playButton.Text = "CHOISIR LE DOSSIER";
             playButton.Caption = "Montre-moi où est installé PEAK";
             playButton.Colors(Theme.Accent, Theme.AccentHover, Color.White);
@@ -409,12 +420,14 @@ internal sealed class LauncherForm : Form
         else if (plan != null && !plan.Empty)
         {
             string? installed = Updater.InstalledModVersion(game);
+            SetGanach(ganachUpdate);
             playButton.Text = "METTRE À JOUR";
             playButton.Caption = manifest != null && installed != manifest.Version ? $"PEAK Versus {manifest.Version} est sorti" : plan.Summary();
             playButton.Colors(Theme.Warn, Color.FromArgb(252, 212, 112), Color.FromArgb(44, 34, 16));
         }
         else
         {
+            SetGanach(ganachPlay);
             playButton.Text = "JOUER";
             playButton.Caption = "Bouton exigé par Ganach";
             playButton.Colors(Theme.Accent, Theme.AccentHover, Color.White);

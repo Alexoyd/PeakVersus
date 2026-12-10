@@ -4,6 +4,7 @@ PEAK Versus 0.3.1
 ========
 	- Pistolet farceur : en main, il pointait vers son porteur (on voyait le bouchon en gros plan, à cause de la sarbacane du jeu sur laquelle il est construit). Il a maintenant une taille de vrai pistolet et suit le regard de celui qui le tient. Les tirs partent de son bouchon, devant
 	- Pistolet farceur : sa propre miniature dans les emplacements d'objets et la roue du sac, à la place de celle de la sarbacane
+	- Lanceur 2.1.1 : quand une mise à jour attend, le gros bouton montre une autre photo de Ganach ; il reprend la photo habituelle pour « Jouer »
 	- Mission secrète : une fois réussie, elle reste affichée en vert et cochée, avec ses +2 pts, jusqu'au biome suivant
 
 PEAK Versus 0.3.0

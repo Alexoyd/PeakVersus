@@ -7,7 +7,7 @@
     <AssemblyName>PeakVersus-Launcher</AssemblyName>
     <RootNamespace>PeakVersusInstaller</RootNamespace>
     <!-- The launcher's own version (the mod has its own, in PvPEAK.csproj). Raise it to push a new launcher. -->
-    <Version>2.1.0</Version>
+    <Version>2.1.1</Version>
     <AssemblyTitle>PEAK Versus</AssemblyTitle>
     <Product>PEAK Versus</Product>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -36,6 +36,7 @@
   <!-- Ganach's portrait on the big button (he is the one who wanted buttons). -->
   <ItemGroup>
     <EmbeddedResource Include="ganach.png" LogicalName="Ganach.png" />
+    <EmbeddedResource Include="ganach_update.png" LogicalName="GanachUpdate.png" />
   </ItemGroup>
 
 </Project>
