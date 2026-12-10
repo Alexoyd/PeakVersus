@@ -10,90 +10,6 @@ using System.Windows.Forms;
 
 namespace PeakVersusInstaller;
 
-internal static class Theme
-{
-    public static readonly Color Back = Color.FromArgb(27, 34, 48);
-    public static readonly Color Card = Color.FromArgb(37, 46, 64);
-    public static readonly Color CardEdge = Color.FromArgb(52, 63, 86);
-    public static readonly Color Text = Color.FromArgb(242, 233, 216);
-    public static readonly Color Muted = Color.FromArgb(154, 164, 184);
-    public static readonly Color Accent = Color.FromArgb(232, 116, 42);
-    public static readonly Color AccentHover = Color.FromArgb(244, 140, 70);
-    public static readonly Color Good = Color.FromArgb(123, 201, 111);
-    public static readonly Color Warn = Color.FromArgb(242, 193, 78);
-    public static readonly Color Bad = Color.FromArgb(226, 93, 93);
-    public static readonly Font Body = new("Segoe UI", 9.75f);
-    public static readonly Font Bold = new("Segoe UI Semibold", 9.75f);
-    public static readonly Font Title = new("Segoe UI Black", 30f, FontStyle.Bold);
-    public static readonly Font Subtitle = new("Segoe UI Semibold", 11f);
-    public static readonly Font Section = new("Segoe UI Semibold", 12f);
-    public static readonly Font Play = new("Segoe UI Black", 20f, FontStyle.Bold);
-}
-
-internal sealed class FlatButton : Button
-{
-    public Color Base = Theme.Accent, Hover = Theme.AccentHover;
-
-    public FlatButton()
-    {
-        FlatStyle = FlatStyle.Flat;
-        FlatAppearance.BorderSize = 0;
-        BackColor = Base;
-        ForeColor = Color.White;
-        Cursor = Cursors.Hand;
-        Font = Theme.Bold;
-        UseVisualStyleBackColor = false;
-    }
-
-    public void Colors(Color baseColor, Color hover, Color text)
-    {
-        Base = baseColor;
-        Hover = hover;
-        BackColor = baseColor;
-        ForeColor = text;
-    }
-
-    protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); if (Enabled) { BackColor = Hover; } }
-    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); BackColor = Base; }
-    protected override void OnEnabledChanged(EventArgs e)
-    {
-        base.OnEnabledChanged(e);
-        BackColor = Enabled ? Base : Color.FromArgb(70, 78, 96);
-    }
-}
-
-// A thin orange bar for downloads.
-internal sealed class ProgressStrip : Control
-{
-    double value;
-    public double Value { get => value; set { this.value = Math.Max(0, Math.Min(1, value)); Invalidate(); } }
-
-    public ProgressStrip() { DoubleBuffered = true; }
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        e.Graphics.Clear(Theme.CardEdge);
-        using SolidBrush fill = new(Theme.Accent);
-        e.Graphics.FillRectangle(fill, 0, 0, (int)(Width * value), Height);
-    }
-}
-
-internal sealed class Dot : Control
-{
-    Color color = Theme.Muted;
-    public Color Color { get => color; set { color = value; Invalidate(); } }
-
-    public Dot() { DoubleBuffered = true; Size = new Size(12, 12); }
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        e.Graphics.Clear(Parent?.BackColor ?? Theme.Card);
-        using SolidBrush brush = new(color);
-        e.Graphics.FillEllipse(brush, 1, 1, Width - 3, Height - 3);
-    }
-}
-
 internal sealed class LauncherForm : Form
 {
     readonly bool autoApply;
@@ -105,18 +21,22 @@ internal sealed class LauncherForm : Form
     GameStatus gameStatus = GameStatus.NotInstalled;
     bool busy;
 
+    const int FormWidth = 920;
+    const int HeaderHeight = 168;
+
     readonly Label versionLabel = new();
-    readonly (Dot dot, Label text)[] rows = new (Dot, Label)[4];
-    readonly FlatButton playButton = new();
-    readonly FlatButton updateButton = new();
-    readonly CheckBox modsToggle = new();
+    readonly (Dot dot, Label value)[] rows = new (Dot, Label)[4];
+    readonly PillButton playButton = new();
+    readonly PillButton updateButton = new();
+    readonly ToggleSwitch modsToggle = new();
     readonly FlowLayoutPanel modules = new();
     readonly RichTextBox changelog = new();
     readonly ProgressStrip progressStrip = new();
     readonly Label statusLabel = new();
     readonly LinkLabel chooseFolder = new();
     readonly LinkLabel uninstall = new();
-    readonly Dictionary<string, CheckBox> moduleBoxes = new();
+    readonly ToolTip tips = new() { InitialDelay = 300 };
+    readonly Dictionary<string, ToggleSwitch> moduleBoxes = new();
 
     public LauncherForm(bool autoApply, string? screenshotPath)
     {
@@ -125,7 +45,7 @@ internal sealed class LauncherForm : Form
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
         Text = "PEAK Versus";
-        ClientSize = new Size(920, 660);
+        ClientSize = new Size(FormWidth, 672);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -151,98 +71,102 @@ internal sealed class LauncherForm : Form
 
     void Build()
     {
-        Panel header = new() { Bounds = new Rectangle(0, 0, 920, 120), BackColor = Theme.Back };
+        Canvas header = new() { Bounds = new Rectangle(0, 0, FormWidth, HeaderHeight), BackColor = Theme.Back };
         header.Paint += PaintHeader;
-        versionLabel.SetBounds(560, 30, 340, 60);
-        versionLabel.TextAlign = ContentAlignment.MiddleRight;
-        versionLabel.ForeColor = Theme.Text;
-        versionLabel.BackColor = Color.Transparent;
-        versionLabel.Font = Theme.Bold;
-        header.Controls.Add(versionLabel);
         Controls.Add(header);
 
-        Panel status = Card(24, 140, 440, 136);
+        // The big button. Ganach insisted on a launcher with real buttons: he got one, with his face on it.
+        playButton.SetBounds(24, 180, 440, 104);
+        playButton.Text = "JOUER";
+        playButton.Font = Theme.Play;
+        playButton.Radius = 18;
+        playButton.Gradient = true;
+        playButton.Avatar = Theme.Embedded("Ganach.png");
+        playButton.Click += async (_, _) => await MainButton();
+        tips.SetToolTip(playButton, "Ganach voulait des boutons. Il a eu un bouton, avec sa tête dessus.");
+        Controls.Add(playButton);
+
+        RoundCard status = Card(24, 296, 440, 118);
         string[] names = { "Jeu", "BepInEx", "PEAK Versus", "Serveur" };
         for (int i = 0; i < rows.Length; i++)
         {
-            Dot dot = new() { Location = new Point(16, 18 + i * 28) };
-            Label text = new() { Bounds = new Rectangle(36, 12 + i * 28, 392, 24), Text = names[i] + " : …", ForeColor = Theme.Text, AutoEllipsis = true };
+            Dot dot = new() { Location = new Point(18, 17 + i * 24) };
+            Label name = new() { Bounds = new Rectangle(38, 13 + i * 24, 104, 20), Text = names[i], ForeColor = Theme.Muted, Font = Theme.Bold };
+            Label value = new() { Bounds = new Rectangle(142, 13 + i * 24, 284, 20), Text = "…", ForeColor = Theme.Text, AutoEllipsis = true };
             status.Controls.Add(dot);
-            status.Controls.Add(text);
-            rows[i] = (dot, text);
+            status.Controls.Add(name);
+            status.Controls.Add(value);
+            rows[i] = (dot, value);
         }
 
-        playButton.SetBounds(24, 292, 440, 64);
-        playButton.Text = "JOUER";
-        playButton.Font = Theme.Play;
-        playButton.Click += async (_, _) => await MainButton();
-        Controls.Add(playButton);
-
-        updateButton.SetBounds(24, 368, 206, 38);
+        updateButton.SetBounds(24, 426, 212, 38);
         updateButton.Text = "Vérifier les mises à jour";
-        updateButton.Colors(Theme.Card, Theme.CardEdge, Theme.Text);
+        updateButton.Radius = 10;
+        updateButton.Colors(Theme.Card, Theme.CardHover, Theme.Text);
+        updateButton.Edge = Theme.CardEdge;
         updateButton.Click += async (_, _) => { if (!busy) { await Start(); } };
         Controls.Add(updateButton);
 
-        modsToggle.SetBounds(248, 368, 216, 38);
+        modsToggle.SetBounds(256, 432, 208, 26);
         modsToggle.Text = "Mods activés";
-        modsToggle.ForeColor = Theme.Text;
-        modsToggle.Font = Theme.Bold;
-        modsToggle.Cursor = Cursors.Hand;
         modsToggle.CheckedChanged += (_, _) => ToggleMods();
+        tips.SetToolTip(modsToggle, "Coupé : PEAK se lance comme d'origine, sans aucun mod.");
         Controls.Add(modsToggle);
 
-        Panel moduleCard = Card(24, 418, 440, 166);
-        Label moduleTitle = new() { Text = "Modules en plus", Font = Theme.Section, ForeColor = Theme.Text, Bounds = new Rectangle(14, 8, 400, 24) };
+        RoundCard moduleCard = Card(24, 476, 440, 128);
+        Label moduleTitle = new() { Text = "Modules en plus", Font = Theme.Section, ForeColor = Theme.Text, Bounds = new Rectangle(16, 10, 400, 24) };
         moduleCard.Controls.Add(moduleTitle);
-        modules.SetBounds(8, 34, 426, 126);
+        modules.SetBounds(12, 38, 420, 84);
         modules.FlowDirection = FlowDirection.TopDown;
         modules.WrapContents = false;
         modules.AutoScroll = true;
         modules.BackColor = Theme.Card;
+        Theme.DarkScrollbars(modules);
         moduleCard.Controls.Add(modules);
 
-        chooseFolder.SetBounds(24, 596, 200, 22);
+        chooseFolder.SetBounds(26, 612, 220, 20);
         chooseFolder.Text = "Choisir le dossier de PEAK…";
         StyleLink(chooseFolder);
         chooseFolder.LinkClicked += (_, _) => ChooseFolder();
         Controls.Add(chooseFolder);
 
-        uninstall.SetBounds(300, 596, 164, 22);
+        uninstall.SetBounds(262, 612, 200, 20);
         uninstall.Text = "Désinstaller PEAK Versus";
         uninstall.TextAlign = ContentAlignment.TopRight;
         StyleLink(uninstall);
         uninstall.LinkClicked += (_, _) => Uninstall();
         Controls.Add(uninstall);
 
-        Label newsTitle = new() { Text = "Nouveautés", Font = Theme.Section, ForeColor = Theme.Text, Bounds = new Rectangle(488, 136, 408, 26) };
-        Controls.Add(newsTitle);
-        Panel newsCard = Card(488, 166, 408, 418);
-        changelog.SetBounds(12, 10, 386, 398);
+        RoundCard newsCard = Card(488, 180, 408, 424);
+        Label newsTitle = new() { Text = "Nouveautés", Font = Theme.Section, ForeColor = Theme.Text, Bounds = new Rectangle(18, 12, 370, 24) };
+        newsCard.Controls.Add(newsTitle);
+        changelog.SetBounds(18, 44, 380, 370);
         changelog.ReadOnly = true;
         changelog.BorderStyle = BorderStyle.None;
         changelog.BackColor = Theme.Card;
         changelog.ForeColor = Theme.Text;
         changelog.ScrollBars = RichTextBoxScrollBars.Vertical;
+        changelog.Cursor = Cursors.Default;
         changelog.Text = "Chargement…";
+        Theme.DarkScrollbars(changelog);
         newsCard.Controls.Add(changelog);
 
-        progressStrip.SetBounds(24, 626, 872, 5);
+        progressStrip.SetBounds(24, 640, 872, 4);
         Controls.Add(progressStrip);
-        statusLabel.SetBounds(24, 633, 872, 22);
+        statusLabel.SetBounds(24, 648, 600, 20);
         statusLabel.ForeColor = Theme.Muted;
         statusLabel.AutoEllipsis = true;
         Controls.Add(statusLabel);
+        versionLabel.SetBounds(636, 648, 260, 20);
+        versionLabel.TextAlign = ContentAlignment.TopRight;
+        versionLabel.ForeColor = Color.FromArgb(110, 120, 144);
+        versionLabel.Font = Theme.Small;
+        Controls.Add(versionLabel);
     }
 
-    Panel Card(int x, int y, int w, int h)
+    RoundCard Card(int x, int y, int w, int h)
     {
-        Panel card = new() { Bounds = new Rectangle(x, y, w, h), BackColor = Theme.Card };
-        card.Paint += (_, e) =>
-        {
-            using Pen pen = new(Theme.CardEdge);
-            e.Graphics.DrawRectangle(pen, 0, 0, card.Width - 1, card.Height - 1);
-        };
+        RoundCard card = new() { Bounds = new Rectangle(x, y, w, h) };
         Controls.Add(card);
         return card;
     }
@@ -255,26 +179,80 @@ internal sealed class LauncherForm : Form
         link.LinkBehavior = LinkBehavior.HoverUnderline;
     }
 
-    // Night sky, a ridge of peaks with an orange summit flag: the PEAK mood without using PEAK's art.
+    // Dusk on the range: two summits face to face, an orange flag and a blue one. The PEAK mood, none of its art.
     void PaintHeader(object? sender, PaintEventArgs e)
     {
         Graphics g = e.Graphics;
+        Control header = (Control)sender!;
+        float sx = header.Width / (float)FormWidth, sy = header.Height / (float)HeaderHeight;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        Rectangle r = new(0, 0, 920, 120);
-        using (LinearGradientBrush sky = new(r, Color.FromArgb(46, 58, 92), Theme.Back, LinearGradientMode.Vertical)) { g.FillRectangle(sky, r); }
-        using (SolidBrush far = new(Color.FromArgb(44, 55, 80)))
+        g.ScaleTransform(sx, sy);
+        Rectangle r = new(0, 0, FormWidth, HeaderHeight);
+        using (LinearGradientBrush sky = new(r, Color.Black, Color.Black, LinearGradientMode.Vertical))
         {
-            g.FillPolygon(far, new[] { new Point(380, 120), new Point(470, 52), new Point(520, 82), new Point(600, 30), new Point(690, 90), new Point(760, 60), new Point(920, 120) });
+            sky.InterpolationColors = new ColorBlend
+            {
+                Colors = new[] { Color.FromArgb(16, 21, 38), Color.FromArgb(40, 40, 82), Color.FromArgb(120, 68, 92), Color.FromArgb(222, 122, 68) },
+                Positions = new[] { 0f, 0.42f, 0.72f, 1f },
+            };
+            g.FillRectangle(sky, r);
         }
-        using (SolidBrush near = new(Color.FromArgb(33, 41, 60)))
+        Random stars = new(11);
+        for (int i = 0; i < 70; i++)
         {
-            g.FillPolygon(near, new[] { new Point(300, 120), new Point(420, 78), new Point(500, 100), new Point(640, 46), new Point(780, 104), new Point(920, 84), new Point(920, 120) });
+            float x = stars.Next(FormWidth), y = stars.Next(HeaderHeight * 55 / 100), size = stars.Next(10) < 8 ? 1.6f : 2.6f;
+            using SolidBrush star = new(Color.FromArgb(stars.Next(70, 210), 255, 246, 228));
+            g.FillEllipse(star, x, y, size, size);
         }
-        using (SolidBrush snow = new(Color.FromArgb(225, 230, 240))) { g.FillPolygon(snow, new[] { new Point(640, 46), new Point(624, 58), new Point(634, 56), new Point(642, 62), new Point(652, 55), new Point(660, 57) }); }
-        using (Pen pole = new(Theme.Text, 2)) { g.DrawLine(pole, 640, 46, 640, 22); }
-        using (SolidBrush flag = new(Theme.Accent)) { g.FillPolygon(flag, new[] { new Point(641, 22), new Point(662, 28), new Point(641, 34) }); }
-        TextRenderer.DrawText(g, "PEAK VERSUS", Theme.Title, new Point(20, 14), Theme.Text);
-        TextRenderer.DrawText(g, "2 contre 2 jusqu'au sommet", Theme.Subtitle, new Point(26, 74), Theme.Accent);
+        using (GraphicsPath glowShape = new())
+        {
+            glowShape.AddEllipse(520, 96, 380, 150);
+            using PathGradientBrush glow = new(glowShape) { CenterColor = Color.FromArgb(140, 255, 196, 120), SurroundColors = new[] { Color.FromArgb(0, 255, 196, 120) } };
+            g.FillPath(glow, glowShape);
+        }
+        Ridge(g, Color.FromArgb(96, 64, 98), 0, 138, 90, 114, 170, 128, 262, 98, 352, 124, 436, 104, 520, 126, 600, 84, 664, 106, 724, 70, 806, 110, 866, 94, 920, 116);
+        Ridge(g, Color.FromArgb(54, 46, 78), 0, 156, 110, 140, 214, 154, 322, 134, 424, 152, 522, 120, 592, 86, 642, 46, 686, 88, 714, 98, 742, 78, 774, 58, 816, 98, 862, 114, 920, 104);
+        Snow(g, 642, 46, 14);
+        Snow(g, 774, 58, 12);
+        Flag(g, 642, 46, Theme.Accent, toRight: true);
+        Flag(g, 774, 58, Theme.Blue, toRight: false);
+        Ridge(g, Theme.Back, 0, 150, 140, 160, 262, 146, 384, 162, 504, 150, 624, 164, 762, 148, 862, 160, 920, 150);
+        g.ResetTransform();
+
+        TextRenderer.DrawText(g, "VS", Theme.Small, new Point((int)(700 * sx), (int)(46 * sy)), Color.FromArgb(255, 226, 196));
+        Point title = new((int)(26 * sx), (int)(22 * sy));
+        TextRenderer.DrawText(g, "PEAK VERSUS", Theme.Title, new Point(title.X + 2, title.Y + 3), Color.FromArgb(10, 12, 22));
+        TextRenderer.DrawText(g, "PEAK VERSUS", Theme.Title, title, Theme.Text);
+        TextRenderer.DrawText(g, "2 contre 2 jusqu'au sommet", Theme.Subtitle, new Point((int)(34 * sx), (int)(86 * sy)), Color.FromArgb(255, 192, 132));
+    }
+
+    // A mountain range: the points along its crest, closed down to the bottom of the header.
+    static void Ridge(Graphics g, Color color, params int[] crest)
+    {
+        List<PointF> points = new();
+        for (int i = 0; i + 1 < crest.Length; i += 2) { points.Add(new PointF(crest[i], crest[i + 1])); }
+        points.Add(new PointF(FormWidth, HeaderHeight + 1));
+        points.Add(new PointF(0, HeaderHeight + 1));
+        using SolidBrush brush = new(color);
+        g.FillPolygon(brush, points.ToArray());
+    }
+
+    static void Snow(Graphics g, float x, float y, float size)
+    {
+        using SolidBrush snow = new(Color.FromArgb(232, 234, 244));
+        g.FillPolygon(snow, new[]
+        {
+            new PointF(x, y), new PointF(x - size, y + size * 0.95f), new PointF(x - size * 0.45f, y + size * 0.8f),
+            new PointF(x, y + size * 1.15f), new PointF(x + size * 0.5f, y + size * 0.8f), new PointF(x + size * 0.95f, y + size * 0.95f),
+        });
+    }
+
+    static void Flag(Graphics g, float x, float y, Color color, bool toRight)
+    {
+        using (Pen pole = new(Color.FromArgb(236, 228, 214), 2f)) { g.DrawLine(pole, x, y, x, y - 26f); }
+        float dir = toRight ? 1f : -1f;
+        using SolidBrush cloth = new(color);
+        g.FillPolygon(cloth, new[] { new PointF(x + dir, y - 26f), new PointF(x + dir * 24f, y - 19f), new PointF(x + dir, y - 12f) });
     }
 
     // ---------- flow ----------
@@ -309,7 +287,7 @@ internal sealed class LauncherForm : Form
         }
         catch (Exception ex)
         {
-            SetRow(3, Theme.Bad, "Serveur : injoignable");
+            SetRow(3, Theme.Bad, "injoignable");
             changelog.Text = "Pas de connexion au serveur de mises à jour.";
             SetStatus("Mises à jour indisponibles : " + ex.Message, Theme.Warn);
             if (game != null && Updater.InstalledModVersion(game) == null && screenshotPath == null)
@@ -320,7 +298,7 @@ internal sealed class LauncherForm : Form
             RefreshStatus();
             return;
         }
-        SetRow(3, Theme.Good, $"Serveur : version {manifest.Version} publiée le {manifest.Published}");
+        SetRow(3, Theme.Good, $"version {manifest.Version}, publiée le {manifest.Published}");
         ShowChangelog();
         BuildModules();
         if (screenshotPath == null)
@@ -352,6 +330,7 @@ internal sealed class LauncherForm : Form
         if (game == null)
         {
             RefreshStatus();
+            SetStatus(GameLocator.Explain(gameStatus), Theme.Warn);
             return;
         }
         plan = Updater.MakePlan(manifest, game, state);
@@ -418,21 +397,26 @@ internal sealed class LauncherForm : Form
         if (busy)
         {
             playButton.Text = "MISE À JOUR…";
+            playButton.Caption = "Ganach surveille le téléchargement";
             return;
         }
         if (game == null)
         {
             playButton.Text = "CHOISIR LE DOSSIER";
+            playButton.Caption = "Montre-moi où est installé PEAK";
             playButton.Colors(Theme.Accent, Theme.AccentHover, Color.White);
         }
         else if (plan != null && !plan.Empty)
         {
+            string? installed = Updater.InstalledModVersion(game);
             playButton.Text = "METTRE À JOUR";
-            playButton.Colors(Theme.Warn, Color.FromArgb(250, 210, 110), Color.FromArgb(40, 32, 16));
+            playButton.Caption = manifest != null && installed != manifest.Version ? $"PEAK Versus {manifest.Version} est sorti" : plan.Summary();
+            playButton.Colors(Theme.Warn, Color.FromArgb(252, 212, 112), Color.FromArgb(44, 34, 16));
         }
         else
         {
             playButton.Text = "JOUER";
+            playButton.Caption = "Bouton exigé par Ganach";
             playButton.Colors(Theme.Accent, Theme.AccentHover, Color.White);
         }
     }
@@ -518,35 +502,36 @@ internal sealed class LauncherForm : Form
     {
         if (game == null)
         {
-            SetRow(0, Theme.Bad, GameLocator.Explain(gameStatus));
-            SetRow(1, Theme.Muted, "BepInEx : —");
-            SetRow(2, Theme.Muted, "PEAK Versus : —");
+            SetRow(0, Theme.Bad, "introuvable", GameLocator.Explain(gameStatus));
+            SetRow(1, Theme.Muted, "—");
+            SetRow(2, Theme.Muted, "—");
             modsToggle.Enabled = false;
             uninstall.Enabled = false;
         }
         else
         {
-            SetRow(0, Theme.Good, "Jeu : " + game);
+            SetRow(0, Theme.Good, game, game);
             bool bep = File.Exists(Path.Combine(game, "BepInEx", "core", "BepInEx.dll"));
-            SetRow(1, bep ? Theme.Good : Theme.Warn, bep ? "BepInEx : installé" : "BepInEx : à installer");
+            SetRow(1, bep ? Theme.Good : Theme.Warn, bep ? "installé" : "à installer");
             string? installed = Updater.InstalledModVersion(game);
             bool upToDate = plan != null && plan.Empty;
             string latest = manifest != null ? manifest.Version : "?";
-            string pending = installed == latest ? $"PEAK Versus {installed} : fichiers à mettre à jour" : $"PEAK Versus {installed} → {latest}";
+            string pending = installed == latest ? $"{installed}, fichiers à mettre à jour" : $"{installed}  →  {latest}";
             SetRow(2, installed == null ? Theme.Warn : upToDate ? Theme.Good : Theme.Warn,
-                installed == null ? "PEAK Versus : pas encore installé" : upToDate ? $"PEAK Versus {installed} : à jour" : pending);
+                installed == null ? "pas encore installé" : upToDate ? $"{installed}, à jour" : pending);
             modsToggle.Enabled = !busy;
             modsToggle.Checked = GameLocator.ModsEnabled(game);
             uninstall.Enabled = installed != null && !busy;
         }
         UpdateMainButton();
-        versionLabel.Text = $"Lanceur {Updater.LauncherVersion}" + (manifest != null ? $"\nDernière version du mod : {manifest.Version}" : "");
+        versionLabel.Text = $"lanceur {Updater.LauncherVersion}" + (manifest != null ? $"  ·  mod {manifest.Version} en ligne" : "");
     }
 
-    void SetRow(int i, Color color, string text)
+    void SetRow(int i, Color color, string text, string? tip = null)
     {
         rows[i].dot.Color = color;
-        rows[i].text.Text = text;
+        rows[i].value.Text = text;
+        tips.SetToolTip(rows[i].value, tip ?? "");
     }
 
     void SetStatus(string text, Color? color = null)
@@ -569,7 +554,7 @@ internal sealed class LauncherForm : Form
         UpdateMainButton();
         updateButton.Enabled = !value;
         modsToggle.Enabled = !value && game != null;
-        foreach (CheckBox box in moduleBoxes.Values) { box.Enabled = !value; }
+        foreach (ToggleSwitch box in moduleBoxes.Values) { box.Enabled = !value; }
         progressStrip.Value = 0;
         UseWaitCursor = value;
     }
@@ -582,21 +567,24 @@ internal sealed class LauncherForm : Form
         foreach (ChangelogEntry entry in manifest.Changelog)
         {
             bool isNew = installed != null && Versions.Compare(entry.Version, installed) > 0;
-            Append($"Version {entry.Version}" + (isNew ? "  · nouveau" : "") + "\n", Theme.Section, isNew ? Theme.Accent : Theme.Text);
+            Append($"Version {entry.Version}", Theme.Section, isNew ? Theme.Accent : Theme.Text);
+            Append(isNew ? "   NOUVEAU\n" : "\n", Theme.Small, Theme.Warn);
             if (entry.Intro.Length > 0) { Append(entry.Intro + "\n", Theme.Body, Theme.Muted); }
-            foreach (string note in entry.Notes) { Append("•  " + note + "\n", Theme.Body, Theme.Text); }
-            Append("\n", Theme.Body, Theme.Text);
+            foreach (string note in entry.Notes) { Append("•  " + note + "\n", Theme.Body, Theme.Text, hanging: 13); }
+            Append("\n", Theme.Small, Theme.Text);
         }
         changelog.SelectionStart = 0;
         changelog.ScrollToCaret();
     }
 
-    void Append(string text, Font font, Color color)
+    void Append(string text, Font font, Color color, int hanging = 0)
     {
         changelog.SelectionStart = changelog.TextLength;
         changelog.SelectionLength = 0;
         changelog.SelectionFont = font;
         changelog.SelectionColor = color;
+        changelog.SelectionIndent = 0;
+        changelog.SelectionHangingIndent = hanging;
         changelog.AppendText(text);
     }
 
@@ -606,23 +594,20 @@ internal sealed class LauncherForm : Form
         moduleBoxes.Clear();
         if (manifest == null || manifest.Packages.Count == 0)
         {
-            modules.Controls.Add(new Label { Text = "Aucun module pour l'instant.", ForeColor = Theme.Muted, AutoSize = true });
+            modules.Controls.Add(new Label { Text = "Aucun module pour l'instant.", ForeColor = Theme.Muted, AutoSize = true, Margin = new Padding(4, 4, 0, 0) });
             return;
         }
         foreach (PackageEntry package in manifest.Packages)
         {
             bool wanted = game != null && Updater.Wanted(state, package, game);
             string size = package.Size > 0 ? $"  ({Updater.Megabytes(package.Size)})" : "";
-            CheckBox box = new()
+            ToggleSwitch box = new()
             {
                 Text = package.Name + size,
                 Checked = wanted,
-                AutoSize = true,
-                Font = Theme.Bold,
-                ForeColor = Theme.Text,
-                Cursor = Cursors.Hand,
+                Width = 392,
                 Enabled = game != null && !busy,
-                Margin = new Padding(4, 2, 0, 0),
+                Margin = new Padding(2, 2, 0, 0),
             };
             box.CheckedChanged += async (_, _) =>
             {
@@ -632,13 +617,13 @@ internal sealed class LauncherForm : Form
             };
             moduleBoxes[package.Id] = box;
             modules.Controls.Add(box);
-            modules.Controls.Add(new Label { Text = package.Description, ForeColor = Theme.Muted, MaximumSize = new Size(380, 0), AutoSize = true, Margin = new Padding(22, 0, 0, 2) });
+            modules.Controls.Add(new Label { Text = package.Description, ForeColor = Theme.Muted, MaximumSize = new Size(350, 0), AutoSize = true, Margin = new Padding(48, 0, 0, 2) });
             if (package.Note.Length > 0)
             {
-                modules.Controls.Add(new Label { Text = package.Note, ForeColor = Theme.Warn, MaximumSize = new Size(380, 0), AutoSize = true, Margin = new Padding(22, 0, 0, 2) });
+                modules.Controls.Add(new Label { Text = package.Note, ForeColor = Theme.Warn, MaximumSize = new Size(350, 0), AutoSize = true, Margin = new Padding(48, 0, 0, 2) });
                 if (package.Note.Contains("-force-d3d11"))
                 {
-                    LinkLabel copy = new() { Text = "Copier -force-d3d11", AutoSize = true, Margin = new Padding(22, 0, 0, 6) };
+                    LinkLabel copy = new() { Text = "Copier -force-d3d11", AutoSize = true, Margin = new Padding(48, 0, 0, 6) };
                     StyleLink(copy);
                     copy.LinkColor = Theme.Accent;
                     copy.LinkClicked += (_, _) =>

@@ -37,6 +37,7 @@ internal static class Program
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            Theme.PreferDarkMode();
             int shot = Array.IndexOf(args, "--screenshot");
             string? screenshot = shot >= 0 && shot + 1 < args.Length ? args[shot + 1] : null;
             // Updates wait for a click on "Mettre à jour", except right after asking for admin rights to finish one.
