@@ -307,6 +307,7 @@ public static class PrankModel
     // Points of the model (tools/pistol_paint.py label, info.json): the front of the cork, and the middle of the grip.
     static readonly Vector3 ModelMuzzle = new(0f, 0.052f, 0.234f);
     static readonly Vector3 ModelGrip = new(0f, -0.054f, -0.163f);
+    const float PistolLength = 0.34f;   // metres, in the world
 
     // Where shots leave from: the cork of the model, or the blowgun's dart spawn point before the model is on.
     public static Vector3 Muzzle(Item gun)
@@ -367,9 +368,14 @@ public static class PrankModel
         GameObject model = new("Pistolet farceur") { layer = originals[0].gameObject.layer };
         model.transform.SetParent(root, false);
         model.transform.localRotation = Quaternion.LookRotation(forward.normalized, Vector3.up);
-        float scale = length * 0.6f * Plugin.ConfigurationHandler.PrankPistolScale / Mathf.Max(0.01f, mesh!.bounds.size.z);
+        // A pistol-sized pistol, whatever the size of the blowgun it stands in for.
+        float scale = PistolLength * Plugin.ConfigurationHandler.PrankPistolScale
+            / Mathf.Max(0.01f, mesh!.bounds.size.z) / Mathf.Max(0.0001f, root.lossyScale.x);
         model.transform.localScale = Vector3.one * scale;
         model.transform.localPosition = -(model.transform.localRotation * (ModelGrip * scale));
+        PrankAim aim = model.AddComponent<PrankAim>();
+        aim.item = item;
+        aim.grip = ModelGrip;
         model.AddComponent<MeshFilter>().sharedMesh = mesh;
         MeshRenderer renderer = model.AddComponent<MeshRenderer>();
         renderer.sharedMaterials = MaterialsLike(originals[0].sharedMaterial);
@@ -516,5 +522,38 @@ public class VersusPrankPatches
     {
         if (!VersusPrank.LocalGlued || Character.localCharacter == null || Character.localCharacter.input != __instance) { return; }
         playerMovementActive = false;
+    }
+}
+
+// The blowgun it replaces is held upright at rest and its dart leaves from the mouth end, so the pistol pointed at
+// its holder. In hand, it now follows where the holder looks, grip on the item's pivot (between the hands).
+public class PrankAim : MonoBehaviour
+{
+    public Item? item;
+    public Vector3 grip;
+    Quaternion restRotation;
+    Vector3 restPosition;
+
+    void Start()
+    {
+        restRotation = transform.localRotation;
+        restPosition = transform.localPosition;
+    }
+
+    void LateUpdate()
+    {
+        if (item == null) { return; }
+        Character? holder = item.holderCharacter;
+        if (holder == null || holder.data == null)
+        {
+            transform.localRotation = restRotation;
+            transform.localPosition = restPosition;
+            return;
+        }
+        Vector3 look = holder.data.lookDirection;
+        if (look.sqrMagnitude < 0.0001f) { return; }
+        Quaternion rotation = Quaternion.LookRotation(look.normalized, Vector3.up);
+        transform.rotation = rotation;
+        transform.position = item.transform.position - rotation * (grip * transform.lossyScale.x);
     }
 }

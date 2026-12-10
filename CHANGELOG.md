@@ -1,5 +1,10 @@
 # Changelog
 
+PEAK Versus 0.3.1
+========
+	- Pistolet farceur : en main, il pointait vers son porteur (on voyait le bouchon en gros plan, à cause de la sarbacane du jeu sur laquelle il est construit). Il a maintenant une taille de vrai pistolet et suit le regard de celui qui le tient. Les tirs partent de son bouchon, devant
+	- Mission secrète : une fois réussie, elle reste affichée en vert et cochée, avec ses +2 pts, jusqu'au biome suivant
+
 PEAK Versus 0.3.0
 ========
 	- Options de l'hôte (F6), nouvel onglet « Fonctionnalités » : l'hôte coche ou décoche l'arène de duel, la tour rocheuse, le raccourci, le pistolet farceur, la trappe (et la trappe au-dessus du vide), le rocher, la dynamite et le décor qu'elle casse, la pioche, la corde d'encordement, l'œil du guide, le retour au dernier feu et le spectateur limité aux coéquipiers. Tout est coché par défaut sauf la pioche. Les réglages de l'hôte restent enregistrés d'une session à l'autre

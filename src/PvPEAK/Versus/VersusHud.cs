@@ -246,7 +246,13 @@ public class VersusHud : MonoBehaviour
         {
             lines.Add($"<color=#d9b38c>Corde en main : [{KeyLabel(Plugin.ConfigurationHandler.ConfigTetherKey)}] t'encorder à un coéquipier proche</color>");
         }
-        if (VersusLocal.Instance?.mission is MissionType mission) { lines.Add($"<color=#aaddff>Mission secrète : {VersusLocal.MissionText(mission)}</color>"); }
+        if (VersusLocal.Instance?.mission is MissionType mission)
+        {
+            // Ticked once done, until the next biome brings a new one.
+            lines.Add(VersusLocal.Instance.MissionDone
+                ? $"<color=#7be07b><b>[X]</b> Mission secrète réussie : {VersusLocal.MissionText(mission)} (+2 pts)</color>"
+                : $"<color=#aaddff>[  ] Mission secrète : {VersusLocal.MissionText(mission)}</color>");
+        }
         VersusItemKind held = VersusItems.HeldKind(me);
         if (held != VersusItemKind.None) { lines.Add($"<color=#ccffcc>{VersusItems.DisplayName(held)} : {VersusItems.Description(held)}</color>"); }
         foreach (string line in VersusLocal.magnifierLines) { lines.Add($"<color=#ffee88>{line}</color>"); }

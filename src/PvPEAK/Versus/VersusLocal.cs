@@ -72,6 +72,7 @@ public class VersusLocal : MonoBehaviour
     // Missions
     public MissionType? mission;
     bool missionDone;
+    public bool MissionDone => missionDone;
     float carriedDistance;
     Vector3 lastCarriedPos;
     bool airborne;
